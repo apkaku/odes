@@ -180,85 +180,87 @@
         <form id="orderForm" onsubmit="submitOrder(event)" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pemesan *</label>
-              <input type="text" id="ordNama" required placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Anda *</label>
+              <input type="text" id="ordNama" required placeholder="Nama lengkap" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp *</label>
-              <input type="tel" id="ordWa" required placeholder="Contoh: 08123456789" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <input type="tel" id="ordWa" required placeholder="08123456789" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
             </div>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Layanan *</label>
             <select id="ordLayanan" onchange="hitungEstimasi()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-              <option value="">-- Memuat Layanan --</option>
+              <option value="">Memuat layanan...</option>
             </select>
           </div>
 
           <!-- Titik Jemput -->
-          <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="text-xs font-bold text-sky-800 flex items-center gap-1.5">
-                <i class="fa-solid fa-circle-dot text-sky-600"></i> Titik Jemput *
-              </label>
-              <div class="flex gap-1.5">
-                <button type="button" onclick="getCustomerGPS('jemput')" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
-                  <i class="fa-solid fa-location-crosshairs mr-1"></i> Ambil GPS
-                </button>
-                <button type="button" onclick="openManualGpsModal('cust_jemput')" class="bg-white hover:bg-sky-100 text-sky-700 border border-sky-300 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
-                  <i class="fa-solid fa-pen mr-1"></i> Manual
-                </button>
-              </div>
-            </div>
-            <input type="text" id="ordJemput" required placeholder="Nama jalan / patokan titik jemput" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-slate-700">Titik Jemput *</label>
+            <input type="text" id="ordJemput" required placeholder="Alamat atau patokan penjemputan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
             <input type="hidden" id="ordJemputLat">
             <input type="hidden" id="ordJemputLng">
-            <p id="ordGpsStatus" class="text-[11px] text-slate-500">Belum ada koordinat GPS jemput.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="getCustomerGPS('jemput')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold">
+                <i class="fa-solid fa-location-crosshairs mr-1"></i> Ambil GPS
+              </button>
+              <button type="button" onclick="openManualGpsModal('cust_jemput')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                Input Manual
+              </button>
+              <span id="ordGpsStatus" class="text-[11px] text-slate-500"></span>
+            </div>
           </div>
 
-          <!-- Titik Tujuan / Antar -->
-          <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="text-xs font-bold text-rose-800 flex items-center gap-1.5">
-                <i class="fa-solid fa-location-dot text-rose-600"></i> Titik Tujuan / Antar *
-              </label>
-              <div class="flex gap-1.5">
-                <button type="button" onclick="getCustomerGPS('tujuan')" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
-                  <i class="fa-solid fa-location-crosshairs mr-1"></i> GPS Tujuan
-                </button>
-                <button type="button" onclick="openManualGpsModal('cust_tujuan')" class="bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
-                  <i class="fa-solid fa-pen mr-1"></i> Manual
-                </button>
-              </div>
-            </div>
-            <input type="text" id="ordTujuan" required placeholder="Nama jalan / patokan tujuan antar" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+          <!-- Titik Tujuan -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-slate-700">Titik Tujuan *</label>
+            <input type="text" id="ordTujuan" required placeholder="Alamat atau patokan tujuan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
             <input type="hidden" id="ordTujuanLat">
             <input type="hidden" id="ordTujuanLng">
-            <p id="ordTujuanGpsStatus" class="text-[11px] text-slate-500">Belum ada koordinat GPS tujuan.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="getCustomerGPS('tujuan')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold">
+                <i class="fa-solid fa-location-dot mr-1"></i> Ambil GPS
+              </button>
+              <button type="button" onclick="openManualGpsModal('cust_tujuan')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                Input Manual
+              </button>
+              <span id="ordTujuanGpsStatus" class="text-[11px] text-slate-500"></span>
+            </div>
           </div>
 
-          <!-- Peta Interaktif Jemput & Antar -->
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-slate-700"><i class="fa-solid fa-map text-sky-600 mr-1"></i> Peta Interaktif (Klik / Geser Pin)</span>
-              <div class="flex gap-1.5 text-[11px]">
-                <button type="button" id="btnModeJemput" onclick="setOrderMapMode('jemput')" class="px-2.5 py-1 rounded-lg font-semibold bg-sky-600 text-white">Set Jemput</button>
-                <button type="button" id="btnModeTujuan" onclick="setOrderMapMode('tujuan')" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-200 text-slate-700">Set Tujuan</button>
+          <!-- Peta Interaktif -->
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-slate-700"><i class="fa-solid fa-map-location-dot text-sky-600 mr-1"></i> Peta Interaktif (Klik untuk set titik)</span>
+              <div class="flex gap-1.5">
+                <button type="button" id="btnModeJemput" onclick="setOrderMapMode('jemput')" class="px-2.5 py-1 rounded-lg font-semibold bg-sky-600 text-white">Pin Jemput</button>
+                <button type="button" id="btnModeTujuan" onclick="setOrderMapMode('tujuan')" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-200 text-slate-700">Pin Tujuan</button>
               </div>
             </div>
-            <div id="orderInteractiveMap" class="w-full h-56 sm:h-64 rounded-xl border border-slate-300 overflow-hidden bg-slate-100"></div>
+            <div id="orderInteractiveMap" class="w-full h-56 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"></div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Jarak & Estimasi Ongkir -->
+          <div class="grid grid-cols-2 gap-3.5 items-end">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Perkiraan Jarak (KM)</label>
-              <input type="number" step="0.1" min="0" id="ordJarak" oninput="hitungEstimasi()" value="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <input type="number" id="ordJarak" min="0" step="0.1" value="1" oninput="hitungEstimasi()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
             </div>
-            <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
-              <span class="text-xs font-semibold text-sky-700">Estimasi Ongkir</span>
-              <span id="ordEstimasiText" class="text-lg font-extrabold text-sky-800">Rp 0</span>
+            <div class="bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2">
+              <p class="text-[10px] font-semibold text-sky-700 uppercase">Estimasi Ongkir</p>
+              <p id="ordEstimasiText" class="text-base font-extrabold text-sky-800">Rp 0</p>
             </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Pembayaran *</label>
+            <select id="ordPembayaran" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="Tunai">Tunai (Bayar di tempat)</option>
+              <option value="Transfer / QRIS">Transfer / QRIS</option>
+              <option value="Dompet Saku">Dompet Saku</option>
+            </select>
           </div>
 
           <div>
@@ -692,6 +694,11 @@
             <input type="number" id="cfgMinSaldo" min="0" step="1000" value="0" placeholder="Contoh: 10000" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
             <p class="text-[11px] text-slate-400 mt-1">Driver tidak dapat mengambil order jika saldonya di bawah nominal ini (isi 0 untuk menonaktifkan).</p>
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Komisi Aplikasi per Order Selesai (%)</label>
+            <input type="number" id="cfgKomisi" min="0" max="100" step="1" value="10" placeholder="Contoh: 10" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+            <p class="text-[11px] text-slate-400 mt-1">Persentase ongkir yang otomatis dipotong dari Dompet Saku Driver saat order selesai.</p>
+          </div>
           <button type="submit" class="bg-sky-600 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-sky-700">Simpan Pengaturan</button>
         </form>
       </div>
@@ -797,7 +804,7 @@
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyu3L4UpA_d5QiXBsEpUzRg-07cveQffbimEfqwc_5d0XWUKzip7TrfuKDWDggKVMHl/exec';
 
     // State Global
-    let APP_CONFIG = { Nama_Usaha: 'Ojekampung', WA_Admin: '', Logo_URL: '', Min_Saldo_Driver: '0' };
+    let APP_CONFIG = { Nama_Usaha: 'Ojekampung', WA_Admin: '', Logo_URL: '', Min_Saldo_Driver: '0', Komisi_Persen: '10' };
     let TARIF_LIST = [];
     let CURRENT_USER = null;
     let LAST_ORDER_ID = '';
@@ -1193,6 +1200,7 @@
         Jemput: document.getElementById('ordJemput').value.trim(),
         Tujuan: document.getElementById('ordTujuan').value.trim(),
         Ongkir: ongkir,
+        Metode_Pembayaran: document.getElementById('ordPembayaran').value,
         Catatan: document.getElementById('ordCatatan').value.trim(),
         Jemput_Lat: document.getElementById('ordJemputLat').value,
         Jemput_Lng: document.getElementById('ordJemputLng').value,
@@ -1206,7 +1214,7 @@
           LAST_ORDER_ID = res.orderId;
           document.getElementById('successOrderId').textContent = res.orderId;
           const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
-          const waText = `Halo Admin ${APP_CONFIG.Nama_Usaha}, pesanan baru:\nID: ${res.orderId}\nLayanan: ${payload.Layanan}\nJemput: ${payload.Jemput}\nTujuan: ${payload.Tujuan}\nOngkir: ${formatRp(ongkir)}`;
+          const waText = `Halo Admin ${APP_CONFIG.Nama_Usaha}, pesanan baru:\nID: ${res.orderId}\nLayanan: ${payload.Layanan}\nPembayaran: ${payload.Metode_Pembayaran}\nJemput: ${payload.Jemput}\nTujuan: ${payload.Tujuan}\nOngkir: ${formatRp(ongkir)}`;
           document.getElementById('successWaBtn').href = `https://wa.me/${adminWa}?text=${encodeURIComponent(waText)}`;
           document.getElementById('orderSuccessBox').classList.remove('hidden');
           e.target.reset();
@@ -1247,7 +1255,7 @@
         box.innerHTML = `
           <div class="flex justify-between items-center"><span class="font-mono font-bold text-sky-700">${o.ID_Order}</span><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">${o.Status}</span></div>
           <div class="text-xs text-slate-600 space-y-1">
-            <p><strong>Layanan:</strong> ${o.Layanan} (${formatRp(o.Ongkir)})</p>
+            <p><strong>Layanan:</strong> ${o.Layanan} (${formatRp(o.Ongkir)}) • <strong>Bayar:</strong> ${o.Metode_Pembayaran || 'Tunai'}</p>
             <p><strong>Jemput:</strong> ${o.Jemput}</p>
             <p><strong>Tujuan:</strong> ${o.Tujuan}</p>
             ${o.Rating ? `<p class="text-amber-600 font-semibold">Rating Anda: ${'★'.repeat(o.Rating)} ${o.Ulasan ? '- "' + o.Ulasan + '"' : ''}</p>` : ''}
@@ -1624,7 +1632,7 @@
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${o.Status}</span>
                 </div>
                 <div class="space-y-1 text-slate-600">
-                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)} ${o.Jarak_KM !== null ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">${o.Jarak_KM} km</span>` : ''}</p>
+                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)} • <strong>Bayar:</strong> ${o.Metode_Pembayaran || 'Tunai'} ${o.Jarak_KM !== null ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">${o.Jarak_KM} km</span>` : ''}</p>
                   <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta Jemput</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS jemput belum diset)</span>'}</p>
                   <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta Tujuan</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS tujuan belum diset)</span>'}</p>
                   ${o.Catatan ? `<p class="italic text-slate-500">Catatan: ${o.Catatan}</p>` : ''}
@@ -1789,6 +1797,7 @@
           document.getElementById('cfgWa').value = res.config.WA_Admin || '';
           document.getElementById('cfgLogo').value = res.config.Logo_URL || '';
           document.getElementById('cfgMinSaldo').value = res.config.Min_Saldo_Driver || '0';
+          document.getElementById('cfgKomisi').value = res.config.Komisi_Persen || '10';
           applyConfigUI();
         }
 
@@ -1827,7 +1836,7 @@
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${o.Status}</span>
                 </div>
                 <div class="text-slate-600 space-y-1">
-                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} (${o.No_WA_Pelanggan}) • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)}</p>
+                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} (${o.No_WA_Pelanggan}) • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)} • <strong>Bayar:</strong> ${o.Metode_Pembayaran || 'Tunai'}</p>
                   <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta Jemput</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
                   <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta Tujuan</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
                 </div>
@@ -1966,7 +1975,8 @@
         Nama_Usaha: document.getElementById('cfgNama').value.trim(),
         WA_Admin: document.getElementById('cfgWa').value.trim(),
         Logo_URL: document.getElementById('cfgLogo').value.trim(),
-        Min_Saldo_Driver: Number(document.getElementById('cfgMinSaldo').value) || 0
+        Min_Saldo_Driver: Number(document.getElementById('cfgMinSaldo').value) || 0,
+        Komisi_Persen: Number(document.getElementById('cfgKomisi').value) || 0
       };
       showLoader(true, 'Menyimpan pengaturan...');
       callGas('updateConfig', payload, function(res) {
