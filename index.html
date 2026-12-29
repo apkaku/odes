@@ -556,6 +556,20 @@
             <p id="admRevTotalMonthly" class="text-xl font-extrabold text-cyan-800 mt-1">Rp 0</p>
           </div>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI HARIAN (<span class="admKomisiPersen">0</span>%)</p>
+            <p id="admKomisiDaily" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI MINGGUAN (<span class="admKomisiPersen">0</span>%)</p>
+            <p id="admKomisiWeekly" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI BULANAN (<span class="admKomisiPersen">0</span>%)</p>
+            <p id="admKomisiMonthly" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+          </div>
+        </div>
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
           <div class="bg-sky-50/60 px-4 py-3 border-b border-slate-200">
             <h4 class="font-bold text-sm text-slate-800">Rincian Pendapatan Per Driver</h4>
@@ -1812,6 +1826,12 @@
           document.getElementById('admRevTotalDaily').textContent = formatRp(res.revenue.harian);
           document.getElementById('admRevTotalWeekly').textContent = formatRp(res.revenue.mingguan);
           document.getElementById('admRevTotalMonthly').textContent = formatRp(res.revenue.bulanan);
+          document.getElementById('admKomisiDaily').textContent = formatRp(res.revenue.komisiHarian);
+          document.getElementById('admKomisiWeekly').textContent = formatRp(res.revenue.komisiMingguan);
+          document.getElementById('admKomisiMonthly').textContent = formatRp(res.revenue.komisiBulanan);
+          document.querySelectorAll('.admKomisiPersen').forEach(el => {
+            el.textContent = res.revenue.komisiPersen || 0;
+          });
           document.getElementById('adminRevPerDriverTable').innerHTML = (res.revenue.perDriver || []).map(r => `
             <tr class="hover:bg-slate-50">
               <td class="px-4 py-2.5 font-semibold text-slate-800">${r.Nama_Driver}</td>
