@@ -889,6 +889,7 @@
           case 'updateDriverStatus': return runner.updateDriverStatus(payload.driverId, payload.statusKerja);
           case 'updateDriverLocation': return runner.updateDriverLocation(payload.driverId, payload.lat, payload.lng);
           case 'updateOrderStatus': return runner.updateOrderStatus(payload.orderId, payload.status, payload.driverId);
+          case 'driverCancelOrder': return runner.driverCancelOrder(payload.orderId, payload.driverId);
           case 'deleteOrder': return runner.deleteOrder(payload.orderId);
           case 'getAdminDashboard': return runner.getAdminDashboard();
           case 'saveDriver': return runner.saveDriver(payload);
@@ -1252,6 +1253,12 @@
             ${o.Rating ? `<p class="text-amber-600 font-semibold">Rating Anda: ${'★'.repeat(o.Rating)} ${o.Ulasan ? '- "' + o.Ulasan + '"' : ''}</p>` : ''}
           </div>
           ${drvHtml}
+          ${(o.Status === 'Menunggu' || o.Status === 'Dijemput') ? `
+            <div class="pt-1">
+              <button type="button" onclick="confirmCustomerDeleteOrder('${o.ID_Order}')" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold py-2 rounded-xl text-xs transition">
+                <i class="fa-solid fa-trash-can mr-1"></i> Batalkan & Hapus Pesanan
+              </button>
+            </div>` : ''}
         `;
         box.classList.remove('hidden');
         if (o.Status === 'Selesai' && !o.Rating) revBox.classList.remove('hidden');
@@ -1259,386 +1266,19 @@
       });
     }
 
-    function selectReviewStar(n) {
-      SELECTED_REVIEW_STAR = n;
-      document.querySelectorAll('#starRatingButtons .star-btn').forEach((btn, idx) => {
-        btn.classList.toggle('text-amber-400', idx < n);
-        btn.classList.toggle('text-slate-300', idx >= n);
-      });
-    }
-
-    function submitReview() {
-      if (!SELECTED_REVIEW_STAR) return showToast('Pilih bintang 1-5 terlebih dahulu.', 'error');
-      const ulasan = document.getElementById('reviewUlasanInput').value.trim();
-      showLoader(true, 'Menyimpan ulasan...');
-      callGas('submitOrderReview', { orderId: CURRENT_TRACK_ORDER_ID, rating: SELECTED_REVIEW_STAR, ulasan }, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          showToast(res.message);
-          document.getElementById('reviewBox').classList.add('hidden');
-          trackOrder();
-        } else {
-          showToast((res && res.message) || 'Gagal mengirim ulasan.', 'error');
-        }
-      });
-    }
-
-    // ==================== AUTH ====================
-    function switchAuthTab(tab) {
-      const isReg = tab === 'register';
-      document.getElementById('loginForm').classList.toggle('hidden', isReg);
-      document.getElementById('registerForm').classList.toggle('hidden', !isReg);
-      document.getElementById('authTabLogin').className = !isReg
-        ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition'
-        : 'py-2 rounded-lg text-slate-500 transition';
-      document.getElementById('authTabRegister').className = isReg
-        ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition'
-        : 'py-2 rounded-lg text-slate-500 transition';
-      document.getElementById('authHeading').textContent = isReg ? 'Daftar Akun Baru' : 'Masuk Driver / Admin';
-      document.getElementById('authSubheading').textContent = isReg
-        ? 'Pilih peran sebagai Konsumen atau Driver.'
-        : 'Gunakan Nomor WhatsApp dan password terdaftar.';
-    }
-
-    function toggleRegPlat() {
-      const isDriver = document.getElementById('regRole').value === 'Driver';
-      document.getElementById('regPlatGroup').classList.toggle('hidden', !isDriver);
-      document.getElementById('regPlat').required = isDriver;
-    }
-
-    function submitRegister(e) {
-      e.preventDefault();
-      const payload = {
-        Role: document.getElementById('regRole').value,
-        Nama: document.getElementById('regNama').value.trim(),
-        No_WA: document.getElementById('regWa').value.trim(),
-        Plat_Nomor: document.getElementById('regPlat').value.trim(),
-        Password: document.getElementById('regPass').value
-      };
-      showLoader(true, 'Mendaftarkan akun...');
-      callGas('registerUser', payload, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          showToast(res.message);
-          e.target.reset();
-          toggleRegPlat();
-          document.getElementById('loginWa').value = payload.No_WA;
-          switchAuthTab('login');
-        } else {
-          showToast((res && res.message) || 'Pendaftaran gagal.', 'error');
-        }
-      });
-    }
-
-    function submitLogin(e) {
-      e.preventDefault();
-      const noWa = document.getElementById('loginWa').value.trim();
-      const password = document.getElementById('loginPass').value;
-      showLoader(true, 'Memverifikasi akun...');
-      callGas('loginUser', { noWa, password }, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          CURRENT_USER = res.user;
-          localStorage.setItem('ojek_user', JSON.stringify(CURRENT_USER));
-          updateNavAuthUI();
-          showToast('Selamat datang, ' + CURRENT_USER.Nama + '!');
-          openUserPanel();
-        } else {
-          showToast((res && res.message) || 'Login gagal.', 'error');
-        }
-      });
-    }
-
-    function logout() {
-      stopAutoGPS();
-      CURRENT_USER = null;
-      localStorage.removeItem('ojek_user');
-      updateNavAuthUI();
-      switchView('beranda');
-      showToast('Anda telah keluar.');
-    }
-
-    // ==================== PANEL DRIVER ====================
-    function loadDriverPanel() {
-      if (!CURRENT_USER || !CURRENT_USER.driver) return;
-      const d = CURRENT_USER.driver;
-      document.getElementById('drvHeaderName').textContent = d.Nama_Driver;
-      document.getElementById('drvHeaderPlat').textContent = d.Plat_Nomor + ' • ' + d.No_WA;
-      showLoader(true, 'Memuat panel driver...');
-      callGas('getDriverOrders', { driverId: d.ID_Driver }, function(res) {
-        showLoader(false);
-        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat order.', 'error');
-
-        const sBtn = document.getElementById('drvStatusBtn');
-        sBtn.textContent = res.statusKerja;
-        sBtn.className = res.statusKerja === 'Online'
-          ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white transition'
-          : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 transition';
-        CURRENT_USER.driver.Status_Kerja = res.statusKerja;
-
-        if (res.revenue) {
-          document.getElementById('drvRevDaily').textContent = formatRp(res.revenue.harian);
-          document.getElementById('drvRevWeekly').textContent = formatRp(res.revenue.mingguan);
-          document.getElementById('drvRevMonthly').textContent = formatRp(res.revenue.bulanan);
-        }
-        if (res.gps && res.gps.lat !== null && res.gps.lng !== null) {
-          document.getElementById('drvGpsStatus').textContent = `${res.gps.lat.toFixed(6)}, ${res.gps.lng.toFixed(6)} (${res.gps.lastUpdate || ''})`;
-        }
-
-        const container = document.getElementById('driverOrdersList');
-        if (!res.orders || !res.orders.length) {
-          container.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk saat ini.</div>';
-        } else {
-          container.innerHTML = res.orders.map(o => {
-            const jUrl = buildGpsMapUrl(o.Jemput_Lat, o.Jemput_Lng);
-            const tUrl = buildGpsMapUrl(o.Tujuan_Lat, o.Tujuan_Lng);
-            return `
-              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="font-mono font-bold text-xs text-sky-700">${o.ID_Order} • ${o.Layanan}</span>
-                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${o.Status === 'Dijemput' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}">${o.Status}</span>
-                </div>
-                <div class="text-xs text-slate-700 space-y-1">
-                  <p class="flex items-start justify-between gap-2">
-                    <span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>
-                    ${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS jemput belum diset)</span>'}
-                  </p>
-                  <p class="flex items-start justify-between gap-2">
-                    <span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>
-                    ${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS tujuan belum diset)</span>'}
-                  </p>
-                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)} ${o.Jarak_KM !== null ? `• <span class="text-sky-600 font-semibold">${o.Jarak_KM} km</span>` : ''}</p>
-                </div>
-                <div class="flex flex-wrap gap-2 pt-1">
-                  ${o.Status === 'Menunggu' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl">Ambil Order</button>` : ''}
-                  ${o.Status === 'Dijemput' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl">Selesaikan</button>` : ''}
-                  ${o.No_WA_Pelanggan ? `<a href="https://wa.me/${o.No_WA_Pelanggan}" target="_blank" class="bg-green-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl"><i class="fa-brands fa-whatsapp"></i></a>` : ''}
-                </div>
-              </div>`;
-          }).join('');
-        }
-      });
-      loadDriverWallet();
-    }
-
-    function toggleDriverStatus() {
-      const next = CURRENT_USER.driver.Status_Kerja === 'Online' ? 'Offline' : 'Online';
-      showLoader(true, 'Mengubah status...');
-      callGas('updateDriverStatus', { driverId: CURRENT_USER.driver.ID_Driver, statusKerja: next }, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          showToast('Status Anda sekarang: ' + next);
-          loadDriverPanel();
-        } else showToast((res && res.message) || 'Gagal.', 'error');
-      });
-    }
-
-    function updateDriverGPSNow() {
-      showLoader(true, 'Mengambil lokasi GPS...');
-      fetchCoordsWithFallback(
-        (lat, lng) => { showLoader(false); sendDriverGpsToServer(lat, lng); },
-        msg => { showLoader(false); showToast(msg, 'error'); }
-      );
-    }
-
-    function sendDriverGpsToServer(lat, lng) {
-      callGas('updateDriverLocation', { driverId: CURRENT_USER.driver.ID_Driver, lat, lng }, function(res) {
-        if (res && res.success) {
-          document.getElementById('drvGpsStatus').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)} (${res.gps.lastUpdate})`;
-          showToast('Lokasi GPS driver diperbarui.');
-        } else showToast((res && res.message) || 'Gagal update GPS.', 'error');
-      });
-    }
-
-    function toggleAutoGPS() {
-      const btn = document.getElementById('drvAutoGpsBtn');
-      if (DRIVER_AUTO_GPS) {
-        stopAutoGPS();
-      } else {
-        DRIVER_AUTO_GPS = true;
-        btn.textContent = 'Auto: ON';
-        btn.className = 'bg-sky-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg animate-pulse';
-        updateDriverGPSNow();
-        DRIVER_AUTO_GPS_INTERVAL = setInterval(updateDriverGPSNow, 30000);
-      }
-    }
-    function stopAutoGPS() {
-      DRIVER_AUTO_GPS = false;
-      if (DRIVER_AUTO_GPS_INTERVAL) clearInterval(DRIVER_AUTO_GPS_INTERVAL);
-      DRIVER_AUTO_GPS_INTERVAL = null;
-      const btn = document.getElementById('drvAutoGpsBtn');
-      if (btn) {
-        btn.textContent = 'Auto: OFF';
-        btn.className = 'bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg';
-      }
-    }
-
-    function changeOrderStatus(orderId, status) {
-      showLoader(true, 'Memperbarui status order...');
-      callGas('updateOrderStatus', { orderId, status, driverId: CURRENT_USER && CURRENT_USER.driver ? CURRENT_USER.driver.ID_Driver : '' }, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          showToast(res.message);
-          if (CURRENT_USER.Role.toLowerCase() === 'admin') loadAdminPanel();
-          else loadDriverPanel();
-        } else showToast((res && res.message) || 'Gagal.', 'error');
-      });
-    }
-
-    function openDriverProfileModal() {
-      const d = CURRENT_USER.driver;
-      document.getElementById('profNama').value = d.Nama_Driver;
-      document.getElementById('profPlat').value = d.Plat_Nomor;
-      document.getElementById('profWa').value = d.No_WA;
-      document.getElementById('profPass').value = '';
-      const m = document.getElementById('driverProfileModal');
-      m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeDriverProfileModal() {
-      const m = document.getElementById('driverProfileModal');
-      m.classList.add('hidden'); m.classList.remove('flex');
-    }
-    function submitDriverProfile(e) {
-      e.preventDefault();
-      const payload = {
-        ID_Driver: CURRENT_USER.driver.ID_Driver,
-        Nama_Driver: document.getElementById('profNama').value.trim(),
-        Plat_Nomor: document.getElementById('profPlat').value.trim(),
-        No_WA: document.getElementById('profWa').value.trim(),
-        Password: document.getElementById('profPass').value
-      };
-      showLoader(true, 'Menyimpan profil...');
-      callGas('updateDriverProfile', payload, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          CURRENT_USER.driver = res.driver;
-          localStorage.setItem('ojek_user', JSON.stringify(CURRENT_USER));
-          closeDriverProfileModal();
-          showToast(res.message);
-          loadDriverPanel();
-        } else showToast((res && res.message) || 'Gagal.', 'error');
-      });
-    }
-
-    // ==================== DOMPET SAKU ====================
-    function checkPassengerWallet(e) {
-      e.preventDefault();
-      const wa = document.getElementById('custWalletWa').value.trim();
-      if (!wa) return;
-      showLoader(true, 'Memeriksa dompet saku...');
-      callGas('getWalletInfo', { ownerType: 'Penumpang', noWa: wa }, function(res) {
-        showLoader(false);
-        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat saldo.', 'error');
-        document.getElementById('custWalletSaldo').textContent = formatRp(res.wallet.Saldo);
-        const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
-        const msg = `Halo Admin ${APP_CONFIG.Nama_Usaha || 'Ojekampung'}, saya ingin Top Up Dompet Saku Penumpang.\nNo. WA: ${res.wallet.No_WA}\nID Dompet: ${res.wallet.ID_Wallet}`;
-        document.getElementById('custWalletTopupWa').href = `https://wa.me/${adminWa}?text=${encodeURIComponent(msg)}`;
-        const txEl = document.getElementById('custWalletTxList');
-        if (res.transactions && res.transactions.length) {
-          txEl.innerHTML = res.transactions.map(t => {
-            const isOut = String(t.Tipe_TX).toLowerCase() === 'tarik';
-            return `<div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-sky-100">
-              <div><p class="font-semibold text-slate-700">${t.Keterangan || t.Tipe_TX}</p><p class="text-[10px] text-slate-400">${t.Tanggal}</p></div>
-              <span class="font-bold ${isOut ? 'text-rose-600' : 'text-sky-700'}">${isOut ? '-' : '+'}${formatRp(t.Nominal)}</span>
-            </div>`;
-          }).join('');
-        } else {
-          txEl.innerHTML = '<p class="text-slate-400 italic">Belum ada riwayat transaksi.</p>';
-        }
-        document.getElementById('custWalletResult').classList.remove('hidden');
-      });
-    }
-
-    function loadDriverWallet() {
-      if (!CURRENT_USER || !CURRENT_USER.driver) return;
-      callGas('getWalletInfo', {
-        ownerType: 'Driver',
-        ownerId: CURRENT_USER.driver.ID_Driver,
-        noWa: CURRENT_USER.driver.No_WA,
-        nama: CURRENT_USER.driver.Nama_Driver
-      }, function(res) {
-        if (!res || !res.success) return;
-        document.getElementById('drvWalletSaldo').textContent = formatRp(res.wallet.Saldo);
-        const minSaldo = Number(res.minSaldoDriver) || 0;
-        const minEl = document.getElementById('drvWalletMinInfo');
-        if (minEl) {
-          const isLow = minSaldo > 0 && Number(res.wallet.Saldo) < minSaldo;
-          minEl.textContent = 'Batas minimum saldo: ' + formatRp(minSaldo) + (isLow ? ' (Saldo kurang!)' : '');
-        }
-        const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
-        const msg = `Halo Admin ${APP_CONFIG.Nama_Usaha || 'Ojekampung'}, saya driver ${CURRENT_USER.driver.Nama_Driver} (${CURRENT_USER.driver.ID_Driver}) ingin Top Up Dompet Saku Driver.`;
-        document.getElementById('drvWalletTopupWa').href = `https://wa.me/${adminWa}?text=${encodeURIComponent(msg)}`;
-        const txEl = document.getElementById('drvWalletTxList');
-        if (res.transactions && res.transactions.length) {
-          txEl.classList.remove('hidden');
-          txEl.innerHTML = res.transactions.slice(0, 5).map(t => {
-            const isOut = String(t.Tipe_TX).toLowerCase() === 'tarik';
-            return `<div class="flex items-center justify-between">
-              <span class="truncate pr-2">${t.Keterangan || t.Tipe_TX}</span>
-              <span class="font-bold shrink-0">${isOut ? '-' : '+'}${formatRp(t.Nominal)}</span>
-            </div>`;
-          }).join('');
-        } else txEl.classList.add('hidden');
-      });
-    }
-
-    function loadAdminWallets() {
-      showLoader(true, 'Memuat data dompet saku...');
-      callGas('getAdminWallets', {}, function(res) {
-        showLoader(false);
-        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat dompet.', 'error');
-        document.getElementById('admWltMinLabel').textContent = formatRp(res.minSaldoDriver || 0);
-        const tbody = document.getElementById('adminWalletTable');
-        tbody.innerHTML = (res.wallets || []).map(w => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-bold text-slate-800">${w.Nama || '-'}</td>
-            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${w.Tipe === 'Driver' ? 'bg-blue-100 text-blue-700' : 'bg-sky-100 text-sky-700'}">${w.Tipe}</span></td>
-            <td class="px-4 py-2.5 font-mono text-slate-500">${w.No_WA || '-'}</td>
-            <td class="px-4 py-2.5 text-right font-bold text-sky-700">${formatRp(w.Saldo)}</td>
-            <td class="px-4 py-2.5 text-center whitespace-nowrap">
-              <button type="button" onclick='openEditWalletModal(${JSON.stringify(w)})' class="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold text-[11px] hover:bg-sky-100 mr-1">Edit</button>
-              <button type="button" onclick="confirmDeleteWallet('${w.ID_Wallet}','${(w.Nama || w.ID_Wallet).replace(/'/g, '')}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-semibold text-[11px] hover:bg-rose-100">Hapus</button>
-            </td>
-          </tr>`).join('') || '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">Belum ada data dompet saku.</td></tr>';
-      });
-    }
-
-    function openEditWalletModal(w) {
-      document.getElementById('editWltId').value = w.ID_Wallet;
-      document.getElementById('editWltTipe').value = w.Tipe || 'Penumpang';
-      document.getElementById('editWltNama').value = w.Nama || '';
-      document.getElementById('editWltWa').value = w.No_WA || '';
-      document.getElementById('editWltSaldo').value = Number(w.Saldo) || 0;
-      const m = document.getElementById('editWalletModal');
-      m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeEditWalletModal() {
-      const m = document.getElementById('editWalletModal');
-      m.classList.add('hidden'); m.classList.remove('flex');
-    }
-    function submitEditWallet(e) {
-      e.preventDefault();
-      const payload = {
-        ID_Wallet: document.getElementById('editWltId').value,
-        Tipe: document.getElementById('editWltTipe').value,
-        Nama: document.getElementById('editWltNama').value.trim(),
-        No_WA: document.getElementById('editWltWa').value.trim(),
-        Saldo: Number(document.getElementById('editWltSaldo').value) || 0
-      };
-      showLoader(true, 'Menyimpan dompet saku...');
-      callGas('updateWallet', payload, function(res) {
-        showLoader(false);
-        if (res && res.success) { closeEditWalletModal(); showToast(res.message); loadAdminWallets(); }
-        else showToast((res && res.message) || 'Gagal.', 'error');
-      });
-    }
-    function confirmDeleteWallet(id, nama) {
-      openConfirmModal('Hapus dompet saku milik ' + nama + '?', function() {
-        showLoader(true, 'Menghapus dompet saku...');
-        callGas('deleteWallet', { ID_Wallet: id }, function(res) {
+    function confirmCustomerDeleteOrder(orderId) {
+      openConfirmModal('Batalkan dan hapus pesanan ' + orderId + '? Pesanan juga akan terhapus di Panel Admin.', function() {
+        showLoader(true, 'Menghapus pesanan...');
+        callGas('deleteOrder', { orderId: orderId }, function(res) {
           showLoader(false);
-          if (res && res.success) { showToast(res.message); loadAdminWallets(); }
-          else showToast((res && res.message) || 'Gagal.', 'error');
+          if (res && res.success) {
+            showToast('Pesanan ' + orderId + ' berhasil dibatalkan dan dihapus.');
+            document.getElementById('trackResult').classList.add('hidden');
+            document.getElementById('reviewBox').classList.add('hidden');
+            document.getElementById('trackOrderIdInput').value = '';
+          } else {
+            showToast((res && res.message) || 'Gagal menghapus pesanan.', 'error');
+          }
         });
       });
     }
@@ -1732,18 +1372,519 @@
       callGas('savePromo', payload, function(res) {
         showLoader(false);
         if (res && res.success) { e.target.reset(); showToast(res.message); loadPromos(); }
+        else showToast((res && res.message) || 'Gagal menyimpan promosi.', 'error');
+      });
+    }
+
+    function confirmDeletePromo(promoId) {
+      openConfirmModal('Hapus konten promosi ini?', function() {
+        showLoader(true, 'Menghapus promosi...');
+        callGas('deletePromo', { ID_Promo: promoId }, function(res) {
+          showLoader(false);
+          if (res && res.success) { showToast(res.message); loadPromos(); }
+          else showToast((res && res.message) || 'Gagal menghapus promosi.', 'error');
+        });
+      });
+    }
+
+    // ==================== RATING & ULASAN ====================
+    function selectReviewStar(star) {
+      SELECTED_REVIEW_STAR = star;
+      document.querySelectorAll('#starRatingButtons .star-btn').forEach((btn, i) => {
+        btn.classList.toggle('text-amber-400', i < star);
+        btn.classList.toggle('text-slate-300', i >= star);
+      });
+    }
+
+    function submitReview() {
+      if (!CURRENT_TRACK_ORDER_ID) return;
+      if (!SELECTED_REVIEW_STAR) return showToast('Pilih jumlah bintang terlebih dahulu.', 'error');
+      const ulasan = document.getElementById('reviewUlasanInput').value.trim();
+      showLoader(true, 'Mengirim ulasan...');
+      callGas('submitOrderReview', { orderId: CURRENT_TRACK_ORDER_ID, rating: SELECTED_REVIEW_STAR, ulasan: ulasan }, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          showToast(res.message);
+          document.getElementById('reviewBox').classList.add('hidden');
+          trackOrder();
+        } else showToast((res && res.message) || 'Gagal mengirim ulasan.', 'error');
+      });
+    }
+
+    // ==================== DOMPET SAKU (PENUMPANG, DRIVER, ADMIN) ====================
+    function checkPassengerWallet(e) {
+      if (e) e.preventDefault();
+      const wa = document.getElementById('custWalletWa').value.trim();
+      if (!wa) return;
+      showLoader(true, 'Mengecek saldo dompet...');
+      callGas('getWalletInfo', { ownerType: 'Penumpang', ownerId: '', noWa: wa, nama: 'Penumpang' }, function(res) {
+        showLoader(false);
+        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat dompet.', 'error');
+        document.getElementById('custWalletSaldo').textContent = formatRp(res.wallet.Saldo);
+        const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
+        document.getElementById('custWalletTopupWa').href = `https://wa.me/${adminWa}?text=${encodeURIComponent('Halo Admin, saya ingin Top Up Dompet Saku Penumpang.\nNo WA: ' + res.wallet.No_WA)}`;
+        const txEl = document.getElementById('custWalletTxList');
+        txEl.innerHTML = (res.transactions || []).map(t => `
+          <div class="flex justify-between bg-white px-2.5 py-1.5 rounded-lg border border-sky-100">
+            <span><strong>${t.Tipe_TX}</strong> • ${t.Keterangan || '-'}</span>
+            <span class="font-bold ${t.Tipe_TX === 'Tarik' ? 'text-rose-600' : 'text-sky-700'}">${t.Tipe_TX === 'Tarik' ? '-' : '+'}${formatRp(t.Nominal)}</span>
+          </div>`).join('') || '<p class="text-slate-400 text-center py-1">Belum ada riwayat transaksi.</p>';
+        document.getElementById('custWalletResult').classList.remove('hidden');
+      });
+    }
+
+    function loadDriverWallet() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const drv = CURRENT_USER.driver;
+      callGas('getWalletInfo', { ownerType: 'Driver', ownerId: drv.ID_Driver, noWa: drv.No_WA, nama: drv.Nama_Driver }, function(res) {
+        if (!res || !res.success) return;
+        document.getElementById('drvWalletSaldo').textContent = formatRp(res.wallet.Saldo);
+        document.getElementById('drvWalletMinInfo').textContent = 'Batas minimum saldo: ' + formatRp(res.minSaldoDriver || 0);
+        const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
+        document.getElementById('drvWalletTopupWa').href = `https://wa.me/${adminWa}?text=${encodeURIComponent('Halo Admin, saya ingin Top Up Dompet Saku Driver.\nNama: ' + drv.Nama_Driver + '\nID: ' + drv.ID_Driver + '\nNo WA: ' + drv.No_WA)}`;
+        const txEl = document.getElementById('drvWalletTxList');
+        if (res.transactions && res.transactions.length) {
+          txEl.innerHTML = res.transactions.slice(0, 5).map(t => `
+            <div class="flex justify-between">
+              <span>${t.Tipe_TX} - ${t.Keterangan || '-'}</span>
+              <span class="font-bold">${t.Tipe_TX === 'Tarik' ? '-' : '+'}${formatRp(t.Nominal)}</span>
+            </div>`).join('');
+          txEl.classList.remove('hidden');
+        } else {
+          txEl.classList.add('hidden');
+        }
+      }, function() {});
+    }
+
+    function loadAdminWallets() {
+      callGas('getAdminWallets', {}, function(res) {
+        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat dompet.', 'error');
+        document.getElementById('admWltMinLabel').textContent = formatRp(res.minSaldoDriver || 0);
+        document.getElementById('adminWalletTable').innerHTML = (res.wallets || []).map(w => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-bold text-slate-800">${w.Nama}</td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${w.Tipe === 'Driver' ? 'bg-sky-100 text-sky-700' : 'bg-blue-100 text-blue-700'}">${w.Tipe}</span></td>
+            <td class="px-4 py-2.5 text-slate-600">${w.No_WA}</td>
+            <td class="px-4 py-2.5 text-right font-bold text-sky-800">${formatRp(w.Saldo)}</td>
+            <td class="px-4 py-2.5 text-center whitespace-nowrap">
+              <button type="button" onclick='openEditWalletModal(${JSON.stringify(w)})' class="px-2 py-1 rounded bg-sky-50 text-sky-700 font-semibold text-[11px] mr-1">Edit</button>
+              <button type="button" onclick="confirmDeleteWallet('${w.ID_Wallet}','${String(w.Nama).replace(/'/g, '')}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">Belum ada data dompet saku.</td></tr>';
+      });
+    }
+
+    function openEditWalletModal(w) {
+      document.getElementById('editWltId').value = w.ID_Wallet;
+      document.getElementById('editWltTipe').value = w.Tipe || 'Penumpang';
+      document.getElementById('editWltNama').value = w.Nama || '';
+      document.getElementById('editWltWa').value = w.No_WA || '';
+      document.getElementById('editWltSaldo').value = Number(w.Saldo) || 0;
+      const m = document.getElementById('editWalletModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeEditWalletModal() {
+      const m = document.getElementById('editWalletModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitEditWallet(e) {
+      e.preventDefault();
+      const payload = {
+        ID_Wallet: document.getElementById('editWltId').value,
+        Tipe: document.getElementById('editWltTipe').value,
+        Nama: document.getElementById('editWltNama').value.trim(),
+        No_WA: document.getElementById('editWltWa').value.trim(),
+        Saldo: Number(document.getElementById('editWltSaldo').value) || 0
+      };
+      showLoader(true, 'Menyimpan perubahan dompet...');
+      callGas('updateWallet', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) { closeEditWalletModal(); showToast(res.message); loadAdminWallets(); }
+        else showToast((res && res.message) || 'Gagal.', 'error');
+      });
+    }
+    function confirmDeleteWallet(walletId, nama) {
+      openConfirmModal('Hapus dompet saku milik ' + nama + '?', function() {
+        showLoader(true, 'Menghapus dompet...');
+        callGas('deleteWallet', { ID_Wallet: walletId }, function(res) {
+          showLoader(false);
+          if (res && res.success) { showToast(res.message); loadAdminWallets(); }
+          else showToast((res && res.message) || 'Gagal.', 'error');
+        });
+      });
+    }
+
+    // ==================== AUTH (LOGIN / REGISTER / LOGOUT) ====================
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+      document.getElementById('authHeading').textContent = isLogin ? 'Masuk Driver / Admin' : 'Daftar Akun Baru';
+      document.getElementById('authSubheading').textContent = isLogin ? 'Gunakan Nomor WhatsApp dan password terdaftar.' : 'Daftar sebagai Konsumen atau Driver Ojekampung.';
+      document.getElementById('authTabLogin').className = isLogin ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition' : 'py-2 rounded-lg text-slate-500 transition';
+      document.getElementById('authTabRegister').className = !isLogin ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition' : 'py-2 rounded-lg text-slate-500 transition';
+    }
+
+    function toggleRegPlat() {
+      const isDrv = document.getElementById('regRole').value === 'Driver';
+      document.getElementById('regPlatGroup').classList.toggle('hidden', !isDrv);
+      document.getElementById('regPlat').required = isDrv;
+    }
+
+    function submitLogin(e) {
+      e.preventDefault();
+      const noWa = document.getElementById('loginWa').value.trim();
+      const password = document.getElementById('loginPass').value;
+      showLoader(true, 'Memverifikasi akun...');
+      callGas('loginUser', { noWa: noWa, password: password }, function(res) {
+        showLoader(false);
+        if (res && res.success && res.user) {
+          CURRENT_USER = res.user;
+          localStorage.setItem('ojek_user', JSON.stringify(CURRENT_USER));
+          updateNavAuthUI();
+          e.target.reset();
+          showToast('Selamat datang, ' + CURRENT_USER.Nama + '!');
+          openUserPanel();
+        } else showToast((res && res.message) || 'Login gagal.', 'error');
+      });
+    }
+
+    function submitRegister(e) {
+      e.preventDefault();
+      const payload = {
+        Role: document.getElementById('regRole').value,
+        Nama: document.getElementById('regNama').value.trim(),
+        No_WA: document.getElementById('regWa').value.trim(),
+        Plat_Nomor: document.getElementById('regPlat').value.trim(),
+        Password: document.getElementById('regPass').value
+      };
+      showLoader(true, 'Mendaftarkan akun...');
+      callGas('registerUser', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          e.target.reset();
+          toggleRegPlat();
+          switchAuthTab('login');
+          showToast(res.message);
+        } else showToast((res && res.message) || 'Pendaftaran gagal.', 'error');
+      });
+    }
+
+    function logout() {
+      stopAutoGPS();
+      CURRENT_USER = null;
+      localStorage.removeItem('ojek_user');
+      localStorage.setItem('ojek_active_view', 'beranda');
+      updateNavAuthUI();
+      switchView('beranda');
+      showToast('Anda telah keluar.');
+    }
+
+    // ==================== PANEL DRIVER ====================
+    function loadDriverPanel() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const drv = CURRENT_USER.driver;
+      document.getElementById('drvHeaderName').textContent = drv.Nama_Driver;
+      document.getElementById('drvHeaderPlat').textContent = drv.Plat_Nomor + ' • ' + drv.No_WA;
+
+      showLoader(true, 'Memuat pesanan driver...');
+      callGas('getDriverOrders', { driverId: drv.ID_Driver }, function(res) {
+        showLoader(false);
+        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat pesanan.', 'error');
+
+        CURRENT_USER.driver.Status_Kerja = res.statusKerja;
+        localStorage.setItem('ojek_user', JSON.stringify(CURRENT_USER));
+        const stBtn = document.getElementById('drvStatusBtn');
+        stBtn.textContent = res.statusKerja;
+        stBtn.className = res.statusKerja === 'Online'
+          ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white transition'
+          : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 transition';
+
+        if (res.revenue) {
+          document.getElementById('drvRevDaily').textContent = formatRp(res.revenue.harian);
+          document.getElementById('drvRevWeekly').textContent = formatRp(res.revenue.mingguan);
+          document.getElementById('drvRevMonthly').textContent = formatRp(res.revenue.bulanan);
+        }
+
+        if (res.gps && res.gps.lat !== null && res.gps.lng !== null) {
+          document.getElementById('drvGpsStatus').textContent = `GPS: ${Number(res.gps.lat).toFixed(6)}, ${Number(res.gps.lng).toFixed(6)} (${res.gps.lastUpdate || 'baru saja'})`;
+        }
+
+        const container = document.getElementById('driverOrdersList');
+        if (!res.orders || !res.orders.length) {
+          container.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk saat ini.</div>';
+        } else {
+          container.innerHTML = res.orders.map(o => {
+            const jUrl = buildGpsMapUrl(o.Jemput_Lat, o.Jemput_Lng);
+            const tUrl = buildGpsMapUrl(o.Tujuan_Lat, o.Tujuan_Lng);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono font-bold text-sky-700">${o.ID_Order} • ${o.Layanan}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${o.Status}</span>
+                </div>
+                <div class="space-y-1 text-slate-600">
+                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)} ${o.Jarak_KM !== null ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">${o.Jarak_KM} km</span>` : ''}</p>
+                  <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta Jemput</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS jemput belum diset)</span>'}</p>
+                  <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta Tujuan</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS tujuan belum diset)</span>'}</p>
+                  ${o.Catatan ? `<p class="italic text-slate-500">Catatan: ${o.Catatan}</p>` : ''}
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${o.Status === 'Menunggu' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl">Ambil Order</button>` : ''}
+                  ${o.Status === 'Dijemput' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl">Selesaikan</button>` : ''}
+                  <button type="button" onclick="confirmDriverCancelOrder('${o.ID_Order}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3.5 py-2 rounded-xl">Batal</button>
+                  ${o.No_WA_Pelanggan ? `<a href="https://wa.me/${o.No_WA_Pelanggan}" target="_blank" class="bg-green-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl"><i class="fa-brands fa-whatsapp"></i></a>` : ''}
+                </div>
+              </div>`;
+          }).join('');
+        }
+      });
+      loadDriverWallet();
+    }
+
+    function toggleDriverStatus() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const newStatus = CURRENT_USER.driver.Status_Kerja === 'Online' ? 'Offline' : 'Online';
+      showLoader(true, 'Mengubah status...');
+      callGas('updateDriverStatus', { driverId: CURRENT_USER.driver.ID_Driver, statusKerja: newStatus }, function(res) {
+        showLoader(false);
+        if (res && res.success) { showToast('Status diubah menjadi ' + res.statusKerja); loadDriverPanel(); }
         else showToast((res && res.message) || 'Gagal.', 'error');
       });
     }
 
-    function confirmDeletePromo(id) {
-      openConfirmModal('Hapus konten promosi ini?', function() {
-        showLoader(true, 'Menghapus promosi...');
-        callGas('deletePromo', { ID_Promo: id }, function(res) {
+    function updateDriverGPSNow() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      showLoader(true, 'Memperbarui GPS driver...');
+      fetchCoordsWithFallback(
+        (lat, lng) => { sendDriverGpsToServer(lat, lng); },
+        msg => { showLoader(false); showToast(msg, 'error'); }
+      );
+    }
+
+    function sendDriverGpsToServer(lat, lng) {
+      callGas('updateDriverLocation', { driverId: CURRENT_USER.driver.ID_Driver, lat: lat, lng: lng }, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          document.getElementById('drvGpsStatus').textContent = `GPS: ${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)} (${res.gps.lastUpdate})`;
+          showToast('Lokasi GPS berhasil diperbarui.');
+        } else showToast((res && res.message) || 'Gagal memperbarui GPS.', 'error');
+      });
+    }
+
+    function toggleAutoGPS() {
+      DRIVER_AUTO_GPS = !DRIVER_AUTO_GPS;
+      const btn = document.getElementById('drvAutoGpsBtn');
+      if (DRIVER_AUTO_GPS) {
+        btn.textContent = 'Auto: ON';
+        btn.className = 'bg-sky-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg animate-pulse';
+        updateDriverGPSNow();
+        DRIVER_AUTO_GPS_INTERVAL = setInterval(() => {
+          fetchCoordsWithFallback((lat, lng) => sendDriverGpsToServer(lat, lng), () => {});
+        }, 30000);
+      } else {
+        stopAutoGPS();
+      }
+    }
+
+    function stopAutoGPS() {
+      DRIVER_AUTO_GPS = false;
+      if (DRIVER_AUTO_GPS_INTERVAL) {
+        clearInterval(DRIVER_AUTO_GPS_INTERVAL);
+        DRIVER_AUTO_GPS_INTERVAL = null;
+      }
+      const btn = document.getElementById('drvAutoGpsBtn');
+      if (btn) {
+        btn.textContent = 'Auto: OFF';
+        btn.className = 'bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg';
+      }
+    }
+
+    function changeOrderStatus(orderId, status) {
+      const driverId = (CURRENT_USER && CURRENT_USER.driver) ? CURRENT_USER.driver.ID_Driver : '';
+      showLoader(true, 'Memperbarui status pesanan...');
+      callGas('updateOrderStatus', { orderId: orderId, status: status, driverId: driverId }, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          showToast(res.message);
+          if (CURRENT_USER && String(CURRENT_USER.Role).toLowerCase() === 'admin') loadAdminPanel();
+          else loadDriverPanel();
+        } else showToast((res && res.message) || 'Gagal memperbarui status.', 'error');
+      });
+    }
+
+    function openDriverProfileModal() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const d = CURRENT_USER.driver;
+      document.getElementById('profNama').value = d.Nama_Driver || '';
+      document.getElementById('profPlat').value = d.Plat_Nomor || '';
+      document.getElementById('profWa').value = d.No_WA || '';
+      document.getElementById('profPass').value = '';
+      const m = document.getElementById('driverProfileModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeDriverProfileModal() {
+      const m = document.getElementById('driverProfileModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitDriverProfile(e) {
+      e.preventDefault();
+      const payload = {
+        ID_Driver: CURRENT_USER.driver.ID_Driver,
+        Nama_Driver: document.getElementById('profNama').value.trim(),
+        Plat_Nomor: document.getElementById('profPlat').value.trim(),
+        No_WA: document.getElementById('profWa').value.trim(),
+        Password: document.getElementById('profPass').value
+      };
+      showLoader(true, 'Menyimpan profil...');
+      callGas('updateDriverProfile', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          CURRENT_USER.driver = res.driver;
+          CURRENT_USER.Nama = res.driver.Nama_Driver;
+          CURRENT_USER.No_WA = res.driver.No_WA;
+          localStorage.setItem('ojek_user', JSON.stringify(CURRENT_USER));
+          closeDriverProfileModal();
+          showToast(res.message);
+          loadDriverPanel();
+        } else showToast((res && res.message) || 'Gagal.', 'error');
+      });
+    }
+
+    function confirmDriverCancelOrder(orderId) {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      openConfirmModal('Batalkan pesanan ' + orderId + '? Pesanan akan otomatis dialihkan ke driver online terdekat lainnya.', function() {
+        showLoader(true, 'Membatalkan pesanan...');
+        callGas('driverCancelOrder', { orderId: orderId, driverId: CURRENT_USER.driver.ID_Driver }, function(res) {
           showLoader(false);
-          if (res && res.success) { showToast(res.message); loadPromos(); }
-          else showToast((res && res.message) || 'Gagal.', 'error');
+          if (res && res.success) {
+            showToast(res.message);
+            loadDriverPanel();
+          } else showToast((res && res.message) || 'Gagal membatalkan pesanan.', 'error');
         });
+      });
+    }
+
+    // ==================== PANEL ADMIN ====================
+    function switchAdminTab(tab) {
+      ['orders', 'revenue', 'wallets', 'drivers', 'promos', 'tarif', 'config'].forEach(t => {
+        const panel = document.getElementById('apanel-' + t);
+        const btn = document.getElementById('atab-' + t);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (btn) btn.classList.toggle('tab-active', t === tab);
+      });
+      if (tab === 'wallets') loadAdminWallets();
+      if (tab === 'promos') loadPromos();
+    }
+
+    function loadAdminPanel() {
+      showLoader(true, 'Memuat data admin...');
+      callGas('getAdminDashboard', {}, function(res) {
+        showLoader(false);
+        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat dashboard admin.', 'error');
+
+        if (res.config) {
+          APP_CONFIG = res.config;
+          document.getElementById('cfgNama').value = res.config.Nama_Usaha || '';
+          document.getElementById('cfgWa').value = res.config.WA_Admin || '';
+          document.getElementById('cfgLogo').value = res.config.Logo_URL || '';
+          document.getElementById('cfgMinSaldo').value = res.config.Min_Saldo_Driver || '0';
+          applyConfigUI();
+        }
+
+        if (res.stats) {
+          document.getElementById('statHariIni').textContent = res.stats.orderHariIni || 0;
+          document.getElementById('statSelesai').textContent = res.stats.orderSelesai || 0;
+          document.getElementById('statDriverAktif').textContent = res.stats.driverAktif || 0;
+          document.getElementById('statTotalDriver').textContent = res.stats.totalDriver || 0;
+        }
+
+        if (res.revenue) {
+          document.getElementById('admRevTotalDaily').textContent = formatRp(res.revenue.harian);
+          document.getElementById('admRevTotalWeekly').textContent = formatRp(res.revenue.mingguan);
+          document.getElementById('admRevTotalMonthly').textContent = formatRp(res.revenue.bulanan);
+          document.getElementById('adminRevPerDriverTable').innerHTML = (res.revenue.perDriver || []).map(r => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-semibold text-slate-800">${r.Nama_Driver}</td>
+              <td class="px-4 py-2.5 text-center">${r.orderSelesai}</td>
+              <td class="px-4 py-2.5 text-right text-sky-700 font-semibold">${formatRp(r.harian)}</td>
+              <td class="px-4 py-2.5 text-right text-blue-700 font-semibold">${formatRp(r.mingguan)}</td>
+              <td class="px-4 py-2.5 text-right text-cyan-700 font-semibold">${formatRp(r.bulanan)}</td>
+            </tr>`).join('') || '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">Belum ada data pendapatan.</td></tr>';
+        }
+
+        const ordersEl = document.getElementById('adminOrdersTable');
+        if (!res.orders || !res.orders.length) {
+          ordersEl.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk.</div>';
+        } else {
+          ordersEl.innerHTML = res.orders.map(o => {
+            const jUrl = buildGpsMapUrl(o.Jemput_Lat, o.Jemput_Lng);
+            const tUrl = buildGpsMapUrl(o.Tujuan_Lat, o.Tujuan_Lng);
+            return `
+              <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm text-xs space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-mono font-bold text-sky-700">${o.ID_Order} • ${o.Layanan}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${o.Status}</span>
+                </div>
+                <div class="text-slate-600 space-y-1">
+                  <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} (${o.No_WA_Pelanggan}) • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)}</p>
+                  <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta Jemput</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
+                  <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta Tujuan</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${o.Status !== 'Selesai' ? `<button type="button" onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold text-[11px]">Tandai Selesai</button>` : ''}
+                  <button type="button" onclick="confirmDeleteOrder('${o.ID_Order}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold text-[11px]">Hapus</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+
+        document.getElementById('adminDriversList').innerHTML = (res.drivers || []).map(d => `
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs">
+            <div>
+              <p class="font-bold text-slate-800">${d.Nama_Driver} <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${d.Status_Kerja === 'Online' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}">${d.Status_Kerja}</span></p>
+              <p class="text-slate-500">${d.Plat_Nomor} • ${d.No_WA}</p>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick='openEditDriverModal(${JSON.stringify(d)})' class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 font-semibold">Edit</button>
+              <button type="button" onclick="confirmDeleteDriver('${d.ID_Driver}','${String(d.Nama_Driver).replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
+            </div>
+          </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada pengemudi.</div>';
+
+        document.getElementById('adminTarifList').innerHTML = (res.tarif || []).map(t => `
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-xs">
+            <p class="font-bold text-slate-800">${t.Nama_Layanan}</p>
+            <p class="text-slate-500">Dasar ${formatRp(t.Tarif_Dasar)} + ${formatRp(t.Tarif_Per_KM)}/KM</p>
+          </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada tarif layanan.</div>';
+      });
+    }
+
+    function confirmDeleteOrder(orderId) {
+      openConfirmModal('Hapus pesanan ' + orderId + ' secara permanen?', function() {
+        showLoader(true, 'Menghapus pesanan...');
+        callGas('deleteOrder', { orderId: orderId }, function(res) {
+          showLoader(false);
+          if (res && res.success) { showToast(res.message); loadAdminPanel(); }
+          else showToast((res && res.message) || 'Gagal menghapus pesanan.', 'error');
+        });
+      });
+    }
+
+    function submitAdminWalletAdjust(e) {
+      e.preventDefault();
+      const payload = {
+        ownerType: document.getElementById('admWltTipe').value,
+        noWa: document.getElementById('admWltWa').value.trim(),
+        nama: document.getElementById('admWltNama').value.trim(),
+        tipeTx: document.getElementById('admWltJenis').value,
+        nominal: Number(document.getElementById('admWltNominal').value) || 0,
+        keterangan: document.getElementById('admWltKet').value.trim()
+      };
+      showLoader(true, 'Memproses transaksi saldo...');
+      callGas('adjustWalletBalance', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) { e.target.reset(); showToast(res.message); loadAdminWallets(); }
+        else showToast((res && res.message) || 'Gagal memproses saldo.', 'error');
       });
     }
 
@@ -1759,136 +1900,15 @@
       callGas('saveDriver', payload, function(res) {
         showLoader(false);
         if (res && res.success) { e.target.reset(); showToast(res.message); loadAdminPanel(); }
-        else showToast((res && res.message) || 'Gagal.', 'error');
+        else showToast((res && res.message) || 'Gagal menyimpan pengemudi.', 'error');
       });
-    }
-
-    // ==================== PANEL ADMIN ====================
-    function loadAdminPanel() {
-      showLoader(true, 'Memuat data admin...');
-      callGas('getAdminDashboard', {}, function(res) {
-        showLoader(false);
-        if (!res || !res.success) return showToast((res && res.message) || 'Gagal memuat panel admin.', 'error');
-
-        document.getElementById('statHariIni').textContent = res.stats.pesananHariIni || 0;
-        document.getElementById('statSelesai').textContent = res.stats.pesananSelesai || 0;
-        document.getElementById('statDriverAktif').textContent = res.stats.driverAktif || 0;
-        document.getElementById('statTotalDriver').textContent = res.stats.totalDriver || 0;
-
-        if (res.revenue) {
-          document.getElementById('admRevTotalDaily').textContent = formatRp(res.revenue.total.harian);
-          document.getElementById('admRevTotalWeekly').textContent = formatRp(res.revenue.total.mingguan);
-          document.getElementById('admRevTotalMonthly').textContent = formatRp(res.revenue.total.bulanan);
-          document.getElementById('adminRevPerDriverTable').innerHTML = (res.revenue.perDriver || []).map(d => `
-            <tr class="hover:bg-slate-50">
-              <td class="px-4 py-2.5"><p class="font-bold text-slate-800">${d.Nama_Driver}</p><p class="text-[10px] text-slate-400">${d.Plat_Nomor}</p></td>
-              <td class="px-4 py-2.5 text-center font-semibold">${d.totalSelesai}</td>
-              <td class="px-4 py-2.5 text-right font-semibold text-sky-700">${formatRp(d.harian)}</td>
-              <td class="px-4 py-2.5 text-right font-semibold text-blue-700">${formatRp(d.mingguan)}</td>
-              <td class="px-4 py-2.5 text-right font-bold text-cyan-700">${formatRp(d.bulanan)}</td>
-            </tr>`).join('') || '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">Belum ada data pendapatan.</td></tr>';
-        }
-
-        document.getElementById('adminOrdersTable').innerHTML = (res.orders || []).map(o => {
-          const jUrl = buildGpsMapUrl(o.Jemput_Lat, o.Jemput_Lng);
-          const tUrl = buildGpsMapUrl(o.Tujuan_Lat, o.Tujuan_Lng);
-          return `
-            <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-mono font-bold text-sky-700">${o.ID_Order} • ${o.Layanan}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${o.Status}</span>
-              </div>
-              <div class="text-slate-600 space-y-1">
-                <p><strong>Pelanggan:</strong> ${o.Nama_Pelanggan} (${o.No_WA_Pelanggan}) • <strong>Ongkir:</strong> ${formatRp(o.Ongkir)}</p>
-                <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-circle-dot text-sky-600 mr-1"></i> ${o.Jemput}</span>${jUrl ? `<a href="${jUrl}" target="_blank" class="text-sky-600 font-semibold shrink-0 hover:underline">Peta</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
-                <p class="flex items-start justify-between gap-2"><span><i class="fa-solid fa-location-dot text-rose-600 mr-1"></i> ${o.Tujuan}</span>${tUrl ? `<a href="${tUrl}" target="_blank" class="text-rose-600 font-semibold shrink-0 hover:underline">Peta</a>` : '<span class="text-[10px] text-slate-400 shrink-0">(GPS belum diset)</span>'}</p>
-                ${o.Nama_Driver ? `<p><strong>Driver:</strong> ${o.Nama_Driver}</p>` : ''}
-              </div>
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                <button type="button" onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 font-semibold text-[11px] hover:bg-sky-100">Dijemput</button>
-                <button type="button" onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold text-[11px] hover:bg-blue-100">Selesai</button>
-                <button type="button" onclick="changeOrderStatus('${o.ID_Order}','Dibatalkan')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold text-[11px] hover:bg-amber-100">Batal</button>
-                <button type="button" onclick="confirmDeleteOrder('${o.ID_Order}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold text-[11px] hover:bg-rose-100 ml-auto">Hapus</button>
-              </div>
-            </div>`;
-        }).join('') || '<div class="bg-white rounded-xl p-6 text-center text-xs text-slate-400">Belum ada pesanan.</div>';
-
-        document.getElementById('adminDriversList').innerHTML = (res.drivers || []).map(d => `
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs">
-            <div>
-              <p class="font-bold text-slate-800">${d.Nama_Driver}</p>
-              <p class="text-[11px] text-slate-500">${d.Plat_Nomor} • ${d.No_WA}</p>
-              <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${d.Status_Kerja === 'Online' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'}">${d.Status_Kerja}</span>
-            </div>
-            <div class="flex gap-1.5">
-              <button type="button" onclick='openEditDriverModal(${JSON.stringify(d)})' class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 font-semibold">Edit</button>
-              <button type="button" onclick="confirmDeleteDriver('${d.ID_Driver}','${d.Nama_Driver.replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
-            </div>
-          </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada pengemudi.</div>';
-
-        document.getElementById('adminTarifList').innerHTML = (res.tarif || []).map(t => `
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-xs flex items-center justify-between">
-            <div>
-              <p class="font-bold text-slate-800">${t.Nama_Layanan}</p>
-              <p class="text-[11px] text-slate-500">Dasar ${formatRp(t.Tarif_Dasar)} + ${formatRp(t.Tarif_Per_KM)}/KM</p>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-700">${t.Aktif}</span>
-          </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada tarif.</div>';
-
-        if (res.config) {
-          document.getElementById('cfgNama').value = res.config.Nama_Usaha || '';
-          document.getElementById('cfgWa').value = res.config.WA_Admin || '';
-          document.getElementById('cfgLogo').value = res.config.Logo_URL || '';
-          document.getElementById('cfgMinSaldo').value = res.config.Min_Saldo_Driver || 0;
-        }
-      });
-    }
-
-    function confirmDeleteOrder(orderId) {
-      openConfirmModal('Hapus pesanan ' + orderId + '?', function() {
-        showLoader(true, 'Menghapus pesanan...');
-        callGas('deleteOrder', { orderId: orderId }, function(res) {
-          showLoader(false);
-          if (res && res.success) { showToast(res.message); loadAdminPanel(); }
-          else showToast((res && res.message) || 'Gagal.', 'error');
-        });
-      });
-    }
-
-    function submitAdminWalletAdjust(e) {
-      e.preventDefault();
-      const payload = {
-        ownerType: document.getElementById('admWltTipe').value,
-        noWa: document.getElementById('admWltWa').value.trim(),
-        nama: document.getElementById('admWltNama').value.trim(),
-        tipeTx: document.getElementById('admWltJenis').value,
-        nominal: Number(document.getElementById('admWltNominal').value) || 0,
-        keterangan: document.getElementById('admWltKet').value.trim()
-      };
-      showLoader(true, 'Memproses saldo dompet...');
-      callGas('adjustWalletBalance', payload, function(res) {
-        showLoader(false);
-        if (res && res.success) { e.target.reset(); showToast(res.message); loadAdminWallets(); }
-        else showToast((res && res.message) || 'Gagal memproses saldo.', 'error');
-      });
-    }
-
-    function switchAdminTab(tab) {
-      ['orders', 'revenue', 'wallets', 'drivers', 'promos', 'tarif', 'config'].forEach(t => {
-        const btn = document.getElementById('atab-' + t);
-        const panel = document.getElementById('apanel-' + t);
-        if (btn) btn.classList.toggle('tab-active', t === tab);
-        if (panel) panel.classList.toggle('hidden', t !== tab);
-      });
-      if (tab === 'wallets') loadAdminWallets();
-      if (tab === 'promos') loadPromos();
     }
 
     function openEditDriverModal(d) {
       document.getElementById('editDrvId').value = d.ID_Driver;
-      document.getElementById('editDrvNama').value = d.Nama_Driver;
-      document.getElementById('editDrvPlat').value = d.Plat_Nomor;
-      document.getElementById('editDrvWa').value = d.No_WA;
+      document.getElementById('editDrvNama').value = d.Nama_Driver || '';
+      document.getElementById('editDrvPlat').value = d.Plat_Nomor || '';
+      document.getElementById('editDrvWa').value = d.No_WA || '';
       document.getElementById('editDrvPass').value = '';
       const m = document.getElementById('editDriverModal');
       m.classList.remove('hidden'); m.classList.add('flex');
@@ -1906,21 +1926,20 @@
         No_WA: document.getElementById('editDrvWa').value.trim(),
         Password: document.getElementById('editDrvPass').value
       };
-      showLoader(true, 'Menyimpan perubahan...');
+      showLoader(true, 'Memperbarui pengemudi...');
       callGas('updateDriver', payload, function(res) {
         showLoader(false);
         if (res && res.success) { closeEditDriverModal(); showToast(res.message); loadAdminPanel(); }
-        else showToast((res && res.message) || 'Gagal.', 'error');
+        else showToast((res && res.message) || 'Gagal memperbarui pengemudi.', 'error');
       });
     }
-
-    function confirmDeleteDriver(id, nama) {
+    function confirmDeleteDriver(driverId, nama) {
       openConfirmModal('Hapus pengemudi ' + nama + '?', function() {
         showLoader(true, 'Menghapus pengemudi...');
-        callGas('deleteDriver', { ID_Driver: id }, function(res) {
+        callGas('deleteDriver', { ID_Driver: driverId }, function(res) {
           showLoader(false);
           if (res && res.success) { showToast(res.message); loadAdminPanel(); }
-          else showToast((res && res.message) || 'Gagal.', 'error');
+          else showToast((res && res.message) || 'Gagal menghapus pengemudi.', 'error');
         });
       });
     }
@@ -1937,7 +1956,7 @@
       callGas('saveTarif', payload, function(res) {
         showLoader(false);
         if (res && res.success) { e.target.reset(); showToast(res.message); loadAdminPanel(); loadInitialData(); }
-        else showToast((res && res.message) || 'Gagal.', 'error');
+        else showToast((res && res.message) || 'Gagal menyimpan tarif.', 'error');
       });
     }
 
@@ -1952,11 +1971,8 @@
       showLoader(true, 'Menyimpan pengaturan...');
       callGas('updateConfig', payload, function(res) {
         showLoader(false);
-        if (res && res.success) {
-          APP_CONFIG = res.config;
-          applyConfigUI();
-          showToast(res.message);
-        } else showToast((res && res.message) || 'Gagal.', 'error');
+        if (res && res.success) { APP_CONFIG = res.config; applyConfigUI(); showToast(res.message); }
+        else showToast((res && res.message) || 'Gagal menyimpan pengaturan.', 'error');
       });
     }
   </script>
