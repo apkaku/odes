@@ -441,8 +441,11 @@
             <p id="drvWalletMinInfo" class="text-[11px] text-sky-100 mt-0.5">Batas minimum saldo: Rp 0</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a id="drvWalletTopupWa" href="#" target="_blank" class="bg-white text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-              <i class="fa-brands fa-whatsapp text-green-600"></i> Top Up
+            <button type="button" onclick="openDriverTopupModal()" class="bg-white text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-plus-circle text-sky-600"></i> Top Up Otomatis
+            </button>
+            <a id="drvWalletTopupWa" href="#" target="_blank" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-brands fa-whatsapp"></i> WA Admin
             </a>
             <button type="button" onclick="loadDriverWallet()" class="bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg text-xs">
               <i class="fa-solid fa-rotate"></i>
@@ -772,13 +775,45 @@
     </form>
   </div>
 
-  <!-- ==================== MODAL: KONFIRMASI HAPUS ==================== -->
-  <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 z-[85] hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-3 text-center shadow-xl">
-      <p id="confirmText" class="text-sm font-semibold text-slate-700">Yakin ingin menghapus data ini?</p>
-      <div class="flex justify-center gap-2">
+  <!-- ==================== MODAL: TOP UP OTOMATIS DRIVER ==================== -->
+  <div id="driverTopupModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
+    <form onsubmit="submitDriverTopup(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-sm text-slate-800">Top Up Saldo Otomatis</h3>
+      <p class="text-[11px] text-slate-500">Masukkan nominal top up, saldo akan langsung bertambah ke Dompet Saku Driver Anda.</p>
+      <input type="number" id="drvTopupNominal" required min="1000" step="500" placeholder="Nominal (Rp), contoh: 50000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="text" id="drvTopupKet" placeholder="Catatan / Bukti Transfer (Opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeDriverTopupModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Tambah Saldo</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== MODAL: EDIT TARIF (ADMIN) ==================== -->
+  <div id="editTarifModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
+    <form onsubmit="submitEditTarif(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-sm text-slate-800">Edit Tarif Layanan</h3>
+      <input type="hidden" id="editTrfId">
+      <input type="text" id="editTrfNama" required placeholder="Nama Layanan" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="number" id="editTrfDasar" required min="0" placeholder="Tarif Dasar (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="number" id="editTrfPerKm" required min="0" placeholder="Tarif per KM (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeEditTarifModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== MODAL: KONFIRMASI KUSTOM ==================== -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 z-[95] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl text-center">
+      <div class="w-11 h-11 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <p id="confirmText" class="text-xs sm:text-sm text-slate-700 font-medium">Apakah Anda yakin?</p>
+      <div class="flex justify-center gap-2 pt-1">
         <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
-        <button type="button" id="confirmYesBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white">Ya, Hapus</button>
+        <button type="button" id="confirmYesBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Ya, Lanjutkan</button>
       </div>
     </div>
   </div>
@@ -892,8 +927,11 @@
           case 'deleteDriver': return runner.deleteDriver(payload.ID_Driver);
           case 'updateDriverProfile': return runner.updateDriverProfile(payload);
           case 'saveTarif': return runner.saveTarif(payload);
+          case 'updateTarif': return runner.updateTarif(payload);
+          case 'deleteTarif': return runner.deleteTarif(payload.ID_Tarif);
           case 'updateConfig': return runner.updateConfig(payload);
           case 'getWalletInfo': return runner.getWalletInfo(payload.ownerType, payload.ownerId, payload.noWa, payload.nama);
+          case 'driverRequestTopUp': return runner.driverRequestTopUp(payload.driverId, payload.nominal, payload.keterangan);
           case 'getAdminWallets': return runner.getAdminWallets();
           case 'adjustWalletBalance': return runner.adjustWalletBalance(payload);
           case 'updateWallet': return runner.updateWallet(payload);
@@ -1849,9 +1887,15 @@
           </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada pengemudi.</div>';
 
         document.getElementById('adminTarifList').innerHTML = (res.tarif || []).map(t => `
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-xs">
-            <p class="font-bold text-slate-800">${t.Nama_Layanan}</p>
-            <p class="text-slate-500">Dasar ${formatRp(t.Tarif_Dasar)} + ${formatRp(t.Tarif_Per_KM)}/KM</p>
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs">
+            <div>
+              <p class="font-bold text-slate-800">${t.Nama_Layanan}</p>
+              <p class="text-slate-500">Dasar ${formatRp(t.Tarif_Dasar)} + ${formatRp(t.Tarif_Per_KM)}/KM</p>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick='openEditTarifModal(${JSON.stringify(t)})' class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 font-semibold">Edit</button>
+              <button type="button" onclick="confirmDeleteTarif('${t.ID_Tarif}','${String(t.Nama_Layanan).replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
+            </div>
           </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada tarif layanan.</div>';
       });
     }
@@ -1957,6 +2001,74 @@
       });
     }
 
+    function openEditTarifModal(t) {
+      document.getElementById('editTrfId').value = t.ID_Tarif;
+      document.getElementById('editTrfNama').value = t.Nama_Layanan || '';
+      document.getElementById('editTrfDasar').value = Number(t.Tarif_Dasar) || 0;
+      document.getElementById('editTrfPerKm').value = Number(t.Tarif_Per_KM) || 0;
+      const m = document.getElementById('editTarifModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeEditTarifModal() {
+      const m = document.getElementById('editTarifModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitEditTarif(e) {
+      e.preventDefault();
+      const payload = {
+        ID_Tarif: document.getElementById('editTrfId').value,
+        Nama_Layanan: document.getElementById('editTrfNama').value.trim(),
+        Tarif_Dasar: Number(document.getElementById('editTrfDasar').value) || 0,
+        Tarif_Per_KM: Number(document.getElementById('editTrfPerKm').value) || 0,
+        Aktif: 'YA'
+      };
+      showLoader(true, 'Memperbarui tarif...');
+      callGas('updateTarif', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) { closeEditTarifModal(); showToast(res.message); loadAdminPanel(); loadInitialData(); }
+        else showToast((res && res.message) || 'Gagal memperbarui tarif.', 'error');
+      });
+    }
+    function confirmDeleteTarif(tarifId, nama) {
+      openConfirmModal('Hapus tarif layanan ' + nama + '?', function() {
+        showLoader(true, 'Menghapus tarif...');
+        callGas('deleteTarif', { ID_Tarif: tarifId }, function(res) {
+          showLoader(false);
+          if (res && res.success) { showToast(res.message); loadAdminPanel(); loadInitialData(); }
+          else showToast((res && res.message) || 'Gagal menghapus tarif.', 'error');
+        });
+      });
+    }
+
+    function openDriverTopupModal() {
+      document.getElementById('drvTopupNominal').value = '';
+      document.getElementById('drvTopupKet').value = '';
+      const m = document.getElementById('driverTopupModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeDriverTopupModal() {
+      const m = document.getElementById('driverTopupModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitDriverTopup(e) {
+      e.preventDefault();
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const payload = {
+        driverId: CURRENT_USER.driver.ID_Driver,
+        nominal: Number(document.getElementById('drvTopupNominal').value) || 0,
+        keterangan: document.getElementById('drvTopupKet').value.trim()
+      };
+      showLoader(true, 'Memproses Top Up saldo...');
+      callGas('driverRequestTopUp', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          closeDriverTopupModal();
+          showToast(res.message);
+          loadDriverWallet();
+        } else showToast((res && res.message) || 'Gagal melakukan Top Up.', 'error');
+      });
+    }
+
     function submitConfig(e) {
       e.preventDefault();
       const payload = {
@@ -1969,8 +2081,11 @@
       showLoader(true, 'Menyimpan pengaturan...');
       callGas('updateConfig', payload, function(res) {
         showLoader(false);
-        if (res && res.success) { APP_CONFIG = res.config; applyConfigUI(); showToast(res.message); }
-        else showToast((res && res.message) || 'Gagal menyimpan pengaturan.', 'error');
+        if (res && res.success) {
+          showToast(res.message);
+          loadAdminPanel();
+          loadInitialData();
+        } else showToast((res && res.message) || 'Gagal menyimpan pengaturan.', 'error');
       });
     }
   </script>
