@@ -216,7 +216,13 @@
           <!-- Titik Tujuan -->
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-slate-700">Titik Tujuan *</label>
-            <input type="text" id="ordTujuan" required placeholder="Alamat atau patokan tujuan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <div class="flex gap-1.5">
+              <input type="text" id="ordTujuan" required placeholder="Cari nama tempat tujuan..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchTujuanLocation();}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <button type="button" onclick="searchTujuanLocation()" class="px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 flex items-center gap-1.5">
+                <i class="fa-solid fa-magnifying-glass"></i> Cari
+              </button>
+            </div>
+            <div id="tujuanSearchResults" class="hidden bg-white border border-slate-200 rounded-xl shadow-sm divide-y divide-slate-100 max-h-44 overflow-y-auto text-xs"></div>
             <input type="hidden" id="ordTujuanLat">
             <input type="hidden" id="ordTujuanLng">
             <div class="flex flex-wrap items-center gap-2">
@@ -378,8 +384,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Daftar Sebagai *</label>
             <select id="regRole" onchange="toggleRegPlat()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-              <option value="Penumpang">Konsumen</option>
-              <option value="Driver">Driver</option>
+              <option value="Penumpang">Konsumen / Penumpang</option>
+              <option value="Driver">Driver / Pengemudi</option>
             </select>
           </div>
           <div>
@@ -441,7 +447,7 @@
             <p id="drvWalletMinInfo" class="text-[11px] text-sky-100 mt-0.5">Batas minimum saldo: Rp 0</p>
           </div>
           <div class="flex flex-wrap gap-2">
-                        <a id="drvWalletTopupWa" href="#" target="_blank" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+            <a id="drvWalletTopupWa" href="#" target="_blank" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
               <i class="fa-brands fa-whatsapp"></i> WA Admin
             </a>
             <button type="button" onclick="loadDriverWallet()" class="bg-white/15 hover:bg-white/25 text-white px-2.5 py-1.5 rounded-lg text-xs">
@@ -449,7 +455,6 @@
             </button>
           </div>
         </div>
-        <div id="drvWalletTxList" class="hidden bg-white/10 rounded-xl p-2.5 space-y-1 max-h-32 overflow-y-auto text-[11px]"></div>
       </div>
 
       <!-- Kontrol GPS Driver -->
@@ -929,7 +934,6 @@
           case 'updateConfig': return runner.updateConfig(payload);
           case 'getWalletInfo': return runner.getWalletInfo(payload.ownerType, payload.ownerId, payload.noWa, payload.nama);
           case 'checkWalletBalance': return runner.checkWalletBalance(payload.noWa);
-          case 'driverRequestTopUp': return runner.driverRequestTopUp(payload.driverId, payload.nominal, payload.keterangan);
           case 'getAdminWallets': return runner.getAdminWallets();
           case 'adjustWalletBalance': return runner.adjustWalletBalance(payload);
           case 'updateWallet': return runner.updateWallet(payload);
@@ -1221,6 +1225,48 @@
       }
     }
 
+    // ==================== SEARCH LOKASI PETA (TITIK TUJUAN) ====================
+    function searchTujuanLocation() {
+      const query = document.getElementById('ordTujuan').value.trim();
+      const resBox = document.getElementById('tujuanSearchResults');
+      if (!query) {
+        resBox.classList.add('hidden');
+        return showToast('Ketik nama lokasi atau alamat tujuan terlebih dahulu.', 'error');
+      }
+      showLoader(true, 'Mencari lokasi tujuan...');
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=' + encodeURIComponent(query);
+      fetch(url, { headers: { 'Accept-Language': 'id' } })
+        .then(r => r.json())
+        .then(list => {
+          showLoader(false);
+          if (!list || !list.length) {
+            resBox.innerHTML = '<div class="p-3 text-slate-400 text-center">Lokasi tidak ditemukan. Coba kata kunci lain atau geser peta manual.</div>';
+            resBox.classList.remove('hidden');
+            return;
+          }
+          resBox.innerHTML = list.map(item => {
+            const safeName = String(item.display_name || '').replace(/'/g, '').replace(/"/g, '');
+            return `<button type="button" onclick="selectTujuanSearchResult(${item.lat}, ${item.lon}, '${safeName}')" class="w-full text-left px-3 py-2.5 hover:bg-sky-50 transition flex items-start gap-2">
+              <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
+              <span class="text-slate-700 leading-snug">${item.display_name}</span>
+            </button>`;
+          }).join('');
+          resBox.classList.remove('hidden');
+        })
+        .catch(() => {
+          showLoader(false);
+          showToast('Gagal mencari lokasi. Periksa koneksi internet Anda.', 'error');
+        });
+    }
+
+    function selectTujuanSearchResult(lat, lng, label) {
+      document.getElementById('ordTujuan').value = label;
+      document.getElementById('tujuanSearchResults').classList.add('hidden');
+      setOrderMapMode('tujuan');
+      setOrderPoint('tujuan', Number(lat), Number(lng), 'Pencarian');
+      showToast('Peta diarahkan ke lokasi tujuan. Klik/geser pin jika perlu penyesuaian.');
+    }
+
     // ==================== ORDER & LACAK ====================
     function submitOrder(e) {
       e.preventDefault();
@@ -1489,17 +1535,6 @@
         document.getElementById('drvWalletMinInfo').textContent = 'Batas minimum saldo: ' + formatRp(res.minSaldoDriver || 0);
         const adminWa = (APP_CONFIG.WA_Admin || '').replace(/[^0-9]/g, '');
         document.getElementById('drvWalletTopupWa').href = `https://wa.me/${adminWa}?text=${encodeURIComponent('Halo Admin, saya ingin Top Up Dompet Saku Driver.\nNama: ' + drv.Nama_Driver + '\nID: ' + drv.ID_Driver + '\nNo WA: ' + drv.No_WA)}`;
-        const txEl = document.getElementById('drvWalletTxList');
-        if (res.transactions && res.transactions.length) {
-          txEl.innerHTML = res.transactions.slice(0, 5).map(t => `
-            <div class="flex justify-between">
-              <span>${t.Tipe_TX} - ${t.Keterangan || '-'}</span>
-              <span class="font-bold">${t.Tipe_TX === 'Tarik' ? '-' : '+'}${formatRp(t.Nominal)}</span>
-            </div>`).join('');
-          txEl.classList.remove('hidden');
-        } else {
-          txEl.classList.add('hidden');
-        }
       }, function() {});
     }
 
@@ -2050,35 +2085,6 @@
           if (res && res.success) { showToast(res.message); loadAdminPanel(); loadInitialData(); }
           else showToast((res && res.message) || 'Gagal menghapus tarif.', 'error');
         });
-      });
-    }
-
-    function openDriverTopupModal() {
-      document.getElementById('drvTopupNominal').value = '';
-      document.getElementById('drvTopupKet').value = '';
-      const m = document.getElementById('driverTopupModal');
-      m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeDriverTopupModal() {
-      const m = document.getElementById('driverTopupModal');
-      m.classList.add('hidden'); m.classList.remove('flex');
-    }
-    function submitDriverTopup(e) {
-      e.preventDefault();
-      if (!CURRENT_USER || !CURRENT_USER.driver) return;
-      const payload = {
-        driverId: CURRENT_USER.driver.ID_Driver,
-        nominal: Number(document.getElementById('drvTopupNominal').value) || 0,
-        keterangan: document.getElementById('drvTopupKet').value.trim()
-      };
-      showLoader(true, 'Memproses Top Up saldo...');
-      callGas('driverRequestTopUp', payload, function(res) {
-        showLoader(false);
-        if (res && res.success) {
-          closeDriverTopupModal();
-          showToast(res.message);
-          loadDriverWallet();
-        } else showToast((res && res.message) || 'Gagal melakukan Top Up.', 'error');
       });
     }
 
