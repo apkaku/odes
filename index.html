@@ -206,9 +206,6 @@
               <button type="button" onclick="getCustomerGPS('jemput')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold">
                 <i class="fa-solid fa-location-crosshairs mr-1"></i> Ambil GPS
               </button>
-              <button type="button" onclick="openManualGpsModal('cust_jemput')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                Input Manual
-              </button>
               <span id="ordGpsStatus" class="text-[11px] text-slate-500"></span>
             </div>
           </div>
@@ -229,9 +226,6 @@
               <button type="button" onclick="getCustomerGPS('tujuan')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold">
                 <i class="fa-solid fa-location-dot mr-1"></i> Ambil GPS
               </button>
-              <button type="button" onclick="openManualGpsModal('cust_tujuan')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                Input Manual
-              </button>
               <span id="ordTujuanGpsStatus" class="text-[11px] text-slate-500"></span>
             </div>
           </div>
@@ -244,6 +238,16 @@
                 <button type="button" id="btnModeJemput" onclick="setOrderMapMode('jemput')" class="px-2.5 py-1 rounded-lg font-semibold bg-sky-600 text-white">Pin Jemput</button>
                 <button type="button" id="btnModeTujuan" onclick="setOrderMapMode('tujuan')" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-200 text-slate-700">Pin Tujuan</button>
               </div>
+            </div>
+            <!-- Kotak Pencarian Lokasi / Pin di Peta (Geocoding Search) -->
+            <div class="relative space-y-1">
+              <div class="flex gap-1.5">
+                <input type="text" id="mapSearchInput" placeholder="Cari jalan, desa, atau patokan tempat di peta..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchMapLocation();}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <button type="button" onclick="searchMapLocation()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 flex items-center gap-1">
+                  <i class="fa-solid fa-magnifying-glass"></i> Cari
+                </button>
+              </div>
+              <div id="mapSearchResults" class="hidden bg-white border border-slate-200 rounded-xl shadow-md divide-y divide-slate-100 max-h-40 overflow-y-auto text-xs z-20 relative"></div>
             </div>
             <div id="orderInteractiveMap" class="w-full h-56 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"></div>
           </div>
@@ -467,7 +471,6 @@
           <div class="flex flex-wrap gap-1.5">
             <button type="button" onclick="updateDriverGPSNow()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Update GPS</button>
             <button type="button" id="drvAutoGpsBtn" onclick="toggleAutoGPS()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">Auto: OFF</button>
-            <button type="button" onclick="openManualGpsModal('driver')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">Manual</button>
           </div>
         </div>
       </div>
@@ -714,19 +717,6 @@
     </button>
   </nav>
 
-  <!-- ==================== MODAL: INPUT GPS MANUAL ==================== -->
-  <div id="manualGpsModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
-      <h3 class="font-bold text-sm text-slate-800">Input Koordinat GPS Manual</h3>
-      <p class="text-[11px] text-slate-500">Tempel tautan Google Maps (contoh: https://maps.google.com/?q=-6.2088,106.8456) atau ketik <code>lat, lng</code>.</p>
-      <input type="text" id="manualGpsInput" placeholder="-6.2088, 106.8456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
-      <div class="flex justify-end gap-2 pt-1">
-        <button type="button" onclick="closeManualGpsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
-        <button type="button" onclick="applyManualGps()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Simpan Titik</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== MODAL: EDIT PROFIL DRIVER ==================== -->
   <div id="driverProfileModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
     <form onsubmit="submitDriverProfile(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
@@ -842,7 +832,6 @@
     let DRIVER_AUTO_GPS_INTERVAL = null;
     let CURRENT_TRACK_ORDER_ID = '';
     let SELECTED_REVIEW_STAR = 0;
-    let MANUAL_GPS_TARGET = '';
     let PROMO_LIST = [];
     let PROMO_SLIDE_INDEX = 0;
     let PROMO_SLIDE_TIMER = null;
@@ -1091,10 +1080,10 @@
                 if (g && g.latitude && g.longitude) {
                   onCoords(Number(g.latitude), Number(g.longitude), 'IP Fallback');
                 } else {
-                  onFail('Gagal mendeteksi lokasi otomatis. Gunakan tombol Manual.');
+                  onFail('Gagal mendeteksi lokasi otomatis. Silakan geser/klik peta.');
                 }
               })
-              .catch(() => onFail('Gagal mendeteksi lokasi otomatis. Gunakan tombol Manual.'));
+              .catch(() => onFail('Gagal mendeteksi lokasi otomatis. Silakan geser/klik peta.'));
           });
       };
 
@@ -1118,28 +1107,6 @@
       );
     }
 
-    function openManualGpsModal(target) {
-      MANUAL_GPS_TARGET = target;
-      document.getElementById('manualGpsInput').value = '';
-      const m = document.getElementById('manualGpsModal');
-      m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeManualGpsModal() {
-      const m = document.getElementById('manualGpsModal');
-      m.classList.add('hidden'); m.classList.remove('flex');
-    }
-    function applyManualGps() {
-      const raw = document.getElementById('manualGpsInput').value.trim();
-      const match = raw.match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/);
-      if (!match) return showToast('Format koordinat tidak valid. Contoh: -6.2088, 106.8456', 'error');
-      const lat = Number(match[1]);
-      const lng = Number(match[2]);
-      closeManualGpsModal();
-      if (MANUAL_GPS_TARGET === 'cust_jemput') setOrderPoint('jemput', lat, lng, 'Manual');
-      else if (MANUAL_GPS_TARGET === 'cust_tujuan') setOrderPoint('tujuan', lat, lng, 'Manual');
-      else if (MANUAL_GPS_TARGET === 'driver') sendDriverGpsToServer(lat, lng);
-    }
-
     // ==================== PETA INTERAKTIF LEAFLET ====================
     function initOrderMap() {
       const container = document.getElementById('orderInteractiveMap');
@@ -1149,9 +1116,27 @@
         return;
       }
       ORDER_MAP = L.map('orderInteractiveMap').setView([-6.2088, 106.8456], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
+      const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
         attribution: '&copy; OpenStreetMap'
-      }).addTo(ORDER_MAP);
+      });
+
+      const satelliteLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: '&copy; Google Maps'
+      });
+
+      // Tampilan default: Satelit (Google Hybrid)
+      satelliteLayer.addTo(ORDER_MAP);
+
+      // Kontrol ganti layer di pojok kanan atas (selalu terbuka agar mudah diklik)
+      const baseMaps = {
+        'Satelit': satelliteLayer,
+        'Peta Jalan': streetLayer
+      };
+      L.control.layers(baseMaps, null, { position: 'topright', collapsed: false }).addTo(ORDER_MAP);
+
       ORDER_MAP.on('click', function(e) {
         setOrderPoint(ORDER_MAP_MODE, e.latlng.lat, e.latlng.lng, 'Peta');
       });
@@ -1226,6 +1211,52 @@
     }
 
     // ==================== SEARCH LOKASI PETA (TITIK TUJUAN) ====================
+    function searchMapLocation() {
+      const query = document.getElementById('mapSearchInput').value.trim();
+      const resBox = document.getElementById('mapSearchResults');
+      if (!query) {
+        resBox.classList.add('hidden');
+        return showToast('Ketik nama jalan, desa, atau patokan tempat terlebih dahulu.', 'error');
+      }
+      showLoader(true, 'Mencari lokasi di peta...');
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=' + encodeURIComponent(query);
+      fetch(url, { headers: { 'Accept-Language': 'id' } })
+        .then(r => r.json())
+        .then(list => {
+          showLoader(false);
+          if (!list || !list.length) {
+            resBox.innerHTML = '<div class="p-3 text-slate-400 text-center">Lokasi tidak ditemukan. Coba kata kunci lain atau klik peta langsung.</div>';
+            resBox.classList.remove('hidden');
+            return;
+          }
+          resBox.innerHTML = list.map(item => {
+            const safeName = String(item.display_name || '').replace(/'/g, '').replace(/"/g, '');
+            return `<button type="button" onclick="selectMapSearchResult(${item.lat}, ${item.lon}, '${safeName}')" class="w-full text-left px-3 py-2 hover:bg-sky-50 transition flex items-start gap-2">
+              <i class="fa-solid fa-location-dot text-sky-600 mt-0.5 shrink-0"></i>
+              <span class="text-slate-700 leading-snug">${item.display_name}</span>
+            </button>`;
+          }).join('');
+          resBox.classList.remove('hidden');
+        })
+        .catch(() => {
+          showLoader(false);
+          showToast('Gagal mencari lokasi. Periksa koneksi internet Anda.', 'error');
+        });
+    }
+
+    function selectMapSearchResult(lat, lng, label) {
+      document.getElementById('mapSearchResults').classList.add('hidden');
+      if (ORDER_MAP_MODE === 'tujuan') {
+        const inputTujuan = document.getElementById('ordTujuan');
+        if (inputTujuan && !inputTujuan.value.trim()) inputTujuan.value = label;
+      } else {
+        const inputJemput = document.getElementById('ordJemput');
+        if (inputJemput && !inputJemput.value.trim()) inputJemput.value = label;
+      }
+      setOrderPoint(ORDER_MAP_MODE, Number(lat), Number(lng), 'Pencarian Peta');
+      showToast(`Pin ${ORDER_MAP_MODE} dipindahkan. Geser pin jika perlu penyesuaian.`);
+    }
+
     function searchTujuanLocation() {
       const query = document.getElementById('ordTujuan').value.trim();
       const resBox = document.getElementById('tujuanSearchResults');
