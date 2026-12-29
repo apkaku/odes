@@ -2,7 +2,11 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0284c7">
   <title>Ojekampung - Ojek & Kurir Kampung</title>
 
   <!-- Tailwind CSS -->
@@ -16,6 +20,13 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       font-family: 'Inter', sans-serif;
       background-color: #f0f9ff;
@@ -48,9 +59,15 @@
     .leaflet-container {
       z-index: 10;
     }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top);
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-8">
+<body class="min-h-[100dvh] w-full flex flex-col pb-20 md:pb-8">
 
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white transition-all max-w-[92vw] text-center"></div>
@@ -64,8 +81,8 @@
   </div>
 
   <!-- ==================== HEADER ==================== -->
-  <header class="bg-gradient-to-r from-sky-700 via-sky-600 to-blue-600 text-white shadow-md sticky top-0 z-40">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+  <header class="bg-gradient-to-r from-sky-700 via-sky-600 to-blue-600 text-white shadow-md sticky top-0 z-40 safe-top">
+    <div class="w-full md:max-w-4xl mx-auto px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchView('beranda')">
         <img id="appLogoImg" src="" alt="Logo" class="hidden w-9 h-9 rounded-xl object-cover bg-white p-0.5 shadow-sm">
         <div id="appLogoIcon" class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white text-lg">
@@ -89,7 +106,7 @@
   </header>
 
   <!-- ==================== MAIN CONTENT ==================== -->
-  <main class="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-4 py-4 sm:py-6">
+  <main class="flex-1 w-full md:max-w-4xl mx-auto px-3 sm:px-4 py-3.5 sm:py-6">
 
     <!-- ==================== VIEW: BERANDA ==================== -->
     <section id="view-beranda" class="fade-in space-y-5">
@@ -692,7 +709,7 @@
   </main>
 
   <!-- ==================== MOBILE BOTTOM NAV ==================== -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 flex justify-around py-2 text-[10px] font-semibold text-slate-500 shadow-inner">
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 flex justify-around pt-2 safe-bottom text-[10px] font-semibold text-slate-500 shadow-inner">
     <button onclick="switchView('beranda')" class="flex flex-col items-center gap-0.5 text-sky-600">
       <i class="fa-solid fa-house text-base"></i><span>Beranda</span>
     </button>
@@ -753,20 +770,6 @@
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" onclick="closeEditDriverModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Simpan</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- ==================== MODAL: TOP UP OTOMATIS DRIVER ==================== -->
-  <div id="driverTopupModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
-    <form onsubmit="submitDriverTopup(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
-      <h3 class="font-bold text-sm text-slate-800">Top Up Saldo Otomatis</h3>
-      <p class="text-[11px] text-slate-500">Masukkan nominal top up, saldo akan langsung bertambah ke Dompet Saku Driver Anda.</p>
-      <input type="number" id="drvTopupNominal" required min="1000" step="500" placeholder="Nominal (Rp), contoh: 50000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
-      <input type="text" id="drvTopupKet" placeholder="Catatan / Bukti Transfer (Opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
-      <div class="flex justify-end gap-2 pt-1">
-        <button type="button" onclick="closeDriverTopupModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
-        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Tambah Saldo</button>
       </div>
     </form>
   </div>
