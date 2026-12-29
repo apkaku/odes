@@ -100,7 +100,7 @@
           </span>
           <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">Antar Jemput & Kirim Paket Lebih Mudah</h2>
           <p class="text-xs sm:text-sm text-sky-100 leading-relaxed">
-            Pesan ojek kampung atau kurir instan langsung dari HP Anda. Driver terdekat siap menjemput sesuai titik GPS eksak.
+            Pesan ojek kampung atau kurir instan langsung dari HP Anda. Driver terdekat siap menjemput anda.
           </p>
           <div class="flex flex-wrap gap-2.5 pt-2">
             <button onclick="switchView('pesan')" class="bg-white text-sky-700 hover:bg-sky-50 font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow transition flex items-center gap-2">
@@ -423,18 +423,10 @@
       </div>
 
       <!-- Ringkasan Pendapatan Driver -->
-      <div class="grid grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-1 gap-2.5">
         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-[10px] sm:text-[11px] text-slate-500 font-semibold">HARIAN</p>
-          <p id="drvRevDaily" class="text-sm sm:text-base font-bold text-sky-700 mt-0.5">Rp 0</p>
-        </div>
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-[10px] sm:text-[11px] text-slate-500 font-semibold">MINGGUAN</p>
-          <p id="drvRevWeekly" class="text-sm sm:text-base font-bold text-blue-700 mt-0.5">Rp 0</p>
-        </div>
-        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-[10px] sm:text-[11px] text-slate-500 font-semibold">BULANAN</p>
-          <p id="drvRevMonthly" class="text-sm sm:text-base font-bold text-cyan-700 mt-0.5">Rp 0</p>
+          <p class="text-[10px] sm:text-[11px] text-slate-500 font-semibold">PENDAPATAN HARIAN</p>
+          <p id="drvRevDaily" class="text-lg font-bold text-sky-700 mt-0.5">Rp 0</p>
         </div>
       </div>
 
@@ -542,32 +534,14 @@
 
       <!-- Admin: Pendapatan -->
       <div id="apanel-revenue" class="hidden space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="bg-white p-4 rounded-xl border border-sky-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-sky-600">TOTAL PENDAPATAN HARIAN</p>
-            <p id="admRevTotalDaily" class="text-xl font-extrabold text-sky-800 mt-1">Rp 0</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-blue-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-blue-600">TOTAL PENDAPATAN MINGGUAN</p>
-            <p id="admRevTotalWeekly" class="text-xl font-extrabold text-blue-800 mt-1">Rp 0</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-cyan-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-cyan-600">TOTAL PENDAPATAN BULANAN</p>
-            <p id="admRevTotalMonthly" class="text-xl font-extrabold text-cyan-800 mt-1">Rp 0</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI HARIAN (<span class="admKomisiPersen">0</span>%)</p>
-            <p id="admKomisiDaily" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+            <p class="text-[11px] font-semibold text-sky-600">TOTAL PENDAPATAN DRIVER</p>
+            <p id="admRevTotalDriver" class="text-xl font-extrabold text-sky-800 mt-1">Rp 0</p>
           </div>
           <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI MINGGUAN (<span class="admKomisiPersen">0</span>%)</p>
-            <p id="admKomisiWeekly" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
-          </div>
-          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-amber-700">KOMISI APLIKASI BULANAN (<span class="admKomisiPersen">0</span>%)</p>
-            <p id="admKomisiMonthly" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+            <p class="text-[11px] font-semibold text-amber-700">PENDAPATAN KOMISI (<span class="admKomisiPersen">0</span>%)</p>
+            <p id="admRevTotalKomisi" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
           </div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
@@ -1624,8 +1598,6 @@
 
         if (res.revenue) {
           document.getElementById('drvRevDaily').textContent = formatRp(res.revenue.harian);
-          document.getElementById('drvRevWeekly').textContent = formatRp(res.revenue.mingguan);
-          document.getElementById('drvRevMonthly').textContent = formatRp(res.revenue.bulanan);
         }
 
         if (res.gps && res.gps.lat !== null && res.gps.lng !== null) {
@@ -1823,12 +1795,8 @@
         }
 
         if (res.revenue) {
-          document.getElementById('admRevTotalDaily').textContent = formatRp(res.revenue.harian);
-          document.getElementById('admRevTotalWeekly').textContent = formatRp(res.revenue.mingguan);
-          document.getElementById('admRevTotalMonthly').textContent = formatRp(res.revenue.bulanan);
-          document.getElementById('admKomisiDaily').textContent = formatRp(res.revenue.komisiHarian);
-          document.getElementById('admKomisiWeekly').textContent = formatRp(res.revenue.komisiMingguan);
-          document.getElementById('admKomisiMonthly').textContent = formatRp(res.revenue.komisiBulanan);
+          document.getElementById('admRevTotalDriver').textContent = formatRp(res.revenue.totalDriver);
+          document.getElementById('admRevTotalKomisi').textContent = formatRp(res.revenue.totalKomisi);
           document.querySelectorAll('.admKomisiPersen').forEach(el => {
             el.textContent = res.revenue.komisiPersen || 0;
           });
