@@ -72,6 +72,20 @@
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white transition-all max-w-[92vw] text-center"></div>
 
+  <!-- ==================== POP-UP BANNER ORDER BARU (DRIVER) ==================== -->
+  <div id="newOrderPopupBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-[110] hidden w-[92vw] max-w-md bg-gradient-to-r from-sky-700 to-blue-700 text-white rounded-2xl shadow-2xl border-2 border-white/60 p-4 flex items-center justify-between gap-3 fade-in">
+    <div class="flex items-start gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0 animate-bounce">
+        <i class="fa-solid fa-bell text-amber-300 text-lg"></i>
+      </div>
+      <div class="min-w-0">
+        <p class="font-extrabold text-xs sm:text-sm">Order Baru Masuk!</p>
+        <p id="newOrderPopupText" class="text-[11px] text-sky-100 truncate">Ada pesanan baru di sekitar Anda.</p>
+      </div>
+    </div>
+    <button type="button" onclick="dismissNewOrderPopup()" class="bg-white text-sky-700 hover:bg-sky-50 font-extrabold text-xs px-3.5 py-2 rounded-xl shrink-0 shadow">OK</button>
+  </div>
+
   <!-- ==================== GLOBAL LOADER ==================== -->
   <div id="loader" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-[90] hidden items-center justify-center">
     <div class="bg-white rounded-2xl px-6 py-4 shadow-xl flex items-center gap-3">
@@ -915,9 +929,13 @@
     let PROMO_LIST = [];
     let PROMO_SLIDE_INDEX = 0;
     let PROMO_SLIDE_TIMER = null;
+    let DRIVER_POLL_TIMER = null;
+    const SEEN_ORDER_IDS = new Set();
+    let FIRST_DRIVER_ORDER_LOAD = true;
 
     function showLoader(show, text) {
       const el = document.getElementById('loader');
+      if (!el) return;
       if (text) document.getElementById('loaderText').textContent = text;
       if (show) { el.classList.remove('hidden'); el.classList.add('flex'); }
       else { el.classList.add('hidden'); el.classList.remove('flex'); }
@@ -1052,7 +1070,10 @@
       if (viewName === 'pesan') {
         setTimeout(initOrderMap, 150);
       }
-      if (viewName === 'driver') loadDriverPanel();
+      if (viewName === 'driver') {
+        loadDriverPanel();
+        initDriverNotifications();
+      }
       if (viewName === 'admin') loadAdminPanel();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1776,12 +1797,119 @@
 
     function logout() {
       stopAutoGPS();
+      stopDriverOrderPolling();
+      SEEN_ORDER_IDS.clear();
+      FIRST_DRIVER_ORDER_LOAD = true;
       CURRENT_USER = null;
       localStorage.removeItem('ojek_user');
       localStorage.setItem('ojek_active_view', 'beranda');
       updateNavAuthUI();
       switchView('beranda');
       showToast('Anda telah keluar.');
+    }
+
+    // ==================== NOTIFIKASI REAL-TIME DRIVER (SUARA, GETAR, BROWSER, POP-UP) ====================
+    function initDriverNotifications() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { Notification.requestPermission(); } catch (e) {}
+      }
+      startDriverOrderPolling();
+    }
+
+    function startDriverOrderPolling() {
+      if (DRIVER_POLL_TIMER) clearInterval(DRIVER_POLL_TIMER);
+      DRIVER_POLL_TIMER = setInterval(function() {
+        if (!CURRENT_USER || !CURRENT_USER.driver) {
+          stopDriverOrderPolling();
+          return;
+        }
+        checkIncomingDriverOrders();
+      }, 15000);
+    }
+
+    function stopDriverOrderPolling() {
+      if (DRIVER_POLL_TIMER) {
+        clearInterval(DRIVER_POLL_TIMER);
+        DRIVER_POLL_TIMER = null;
+      }
+    }
+
+    function playDingDongAlarm() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(880, now);
+        gain1.gain.setValueAtTime(0.3, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(659.25, now + 0.28);
+        gain2.gain.setValueAtTime(0.3, now + 0.28);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.28);
+        osc2.stop(now + 0.75);
+      } catch (e) {}
+    }
+
+    function triggerNewOrderAlert(order) {
+      playDingDongAlarm();
+      if (navigator.vibrate) {
+        try { navigator.vibrate([250, 120, 250]); } catch (e) {}
+      }
+      const msgText = `${order.ID_Order || ''} • ${order.Jemput || ''} → ${order.Tujuan || ''} (${formatRp(order.Ongkir || 0)})`;
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification('Order Baru Ojekampung!', { body: msgText });
+        } catch (e) {}
+      }
+      const banner = document.getElementById('newOrderPopupBanner');
+      const txtEl = document.getElementById('newOrderPopupText');
+      if (txtEl) txtEl.textContent = msgText;
+      if (banner) {
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function dismissNewOrderPopup() {
+      const banner = document.getElementById('newOrderPopupBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function checkIncomingDriverOrders() {
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      callGas('getDriverOrders', { driverId: CURRENT_USER.driver.ID_Driver }, function(res) {
+        if (!res || !res.success || !Array.isArray(res.orders)) return;
+        const waitingOrders = res.orders.filter(o => o.Status === 'Menunggu');
+        let newlyFound = null;
+        waitingOrders.forEach(o => {
+          if (!SEEN_ORDER_IDS.has(o.ID_Order)) {
+            SEEN_ORDER_IDS.add(o.ID_Order);
+            if (!FIRST_DRIVER_ORDER_LOAD && !newlyFound) {
+              newlyFound = o;
+            }
+          }
+        });
+        FIRST_DRIVER_ORDER_LOAD = false;
+        if (newlyFound) {
+          triggerNewOrderAlert(newlyFound);
+          loadDriverPanel();
+        }
+      }, function() {});
     }
 
     // ==================== PANEL DRIVER ====================
@@ -1823,6 +1951,11 @@
             </div>
           </div>` : '';
 
+        if (Array.isArray(res.orders)) {
+          res.orders.filter(o => o.Status === 'Menunggu').forEach(o => SEEN_ORDER_IDS.add(o.ID_Order));
+          FIRST_DRIVER_ORDER_LOAD = false;
+        }
+
         if (!res.orders || !res.orders.length) {
           container.innerHTML = warningBanner + '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk saat ini.</div>';
         } else {
@@ -1843,7 +1976,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
                   ${o.Status === 'Menunggu' ? (saldoKurang
-                    ? `<button type="button" disabled class="flex-1 bg-slate-200 text-slate-500 cursor-not-allowed text-xs font-bold py-2 rounded-xl">Saldo Kurang</button>`
+                    ? `<button disabled class="flex-1 bg-slate-300 text-slate-500 text-xs font-bold py-2 rounded-xl cursor-not-allowed">Saldo Kurang</button>`
                     : `<button onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl">Ambil Order</button>`) : ''}
                   ${o.Status === 'Dijemput' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl">Selesaikan</button>` : ''}
                   <button type="button" onclick="confirmDriverCancelOrder('${o.ID_Order}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3.5 py-2 rounded-xl">Batal</button>
