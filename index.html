@@ -1014,6 +1014,7 @@
           case 'saveDriver': return runner.saveDriver(payload);
           case 'updateDriver': return runner.updateDriver(payload);
           case 'deleteDriver': return runner.deleteDriver(payload.ID_Driver);
+          case 'toggleDriverActive': return runner.toggleDriverActive(payload.ID_Driver, payload.activeStatus);
           case 'updateDriverProfile': return runner.updateDriverProfile(payload);
           case 'saveTarif': return runner.saveTarif(payload);
           case 'updateTarif': return runner.updateTarif(payload);
@@ -2189,17 +2190,26 @@
           }).join('');
         }
 
-        document.getElementById('adminDriversList').innerHTML = (res.drivers || []).map(d => `
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs">
+        document.getElementById('adminDriversList').innerHTML = (res.drivers || []).map(d => {
+          const isAktif = String(d.Account_Status || 'Aktif').toLowerCase() === 'aktif';
+          const nextStatus = isAktif ? 'Nonaktif' : 'Aktif';
+          const safeName = String(d.Nama_Driver).replace(/'/g, '');
+          return `
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
-              <p class="font-bold text-slate-800">${d.Nama_Driver} <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${d.Status_Kerja === 'Online' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}">${d.Status_Kerja}</span></p>
+              <p class="font-bold text-slate-800">${d.Nama_Driver}
+                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${d.Status_Kerja === 'Online' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'}">${d.Status_Kerja}</span>
+                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${isAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span>
+              </p>
               <p class="text-slate-500">${d.Plat_Nomor} • ${d.No_WA}</p>
             </div>
-            <div class="flex gap-1.5 shrink-0">
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              <button type="button" onclick="confirmToggleDriverActive('${d.ID_Driver}','${safeName}','${nextStatus}')" class="px-2.5 py-1 rounded-lg font-semibold ${isAktif ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">${isAktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
               <button type="button" onclick='openEditDriverModal(${JSON.stringify(d)})' class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 font-semibold">Edit</button>
-              <button type="button" onclick="confirmDeleteDriver('${d.ID_Driver}','${String(d.Nama_Driver).replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
+              <button type="button" onclick="confirmDeleteDriver('${d.ID_Driver}','${safeName}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
             </div>
-          </div>`).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada pengemudi.</div>';
+          </div>`;
+        }).join('') || '<div class="bg-white p-4 rounded-xl text-center text-xs text-slate-400">Belum ada pengemudi.</div>';
 
         document.getElementById('adminTarifList').innerHTML = (res.tarif || []).map(t => `
           <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-2 text-xs">
@@ -2296,6 +2306,18 @@
           showLoader(false);
           if (res && res.success) { showToast(res.message); loadAdminPanel(); }
           else showToast((res && res.message) || 'Gagal menghapus pengemudi.', 'error');
+        });
+      });
+    }
+
+    function confirmToggleDriverActive(driverId, nama, nextStatus) {
+      const actionLabel = nextStatus === 'Aktif' ? 'Mengaktifkan' : 'Menonaktifkan';
+      openConfirmModal(actionLabel + ' akun pengemudi ' + nama + '?', function() {
+        showLoader(true, actionLabel + ' pengemudi...');
+        callGas('toggleDriverActive', { ID_Driver: driverId, activeStatus: nextStatus }, function(res) {
+          showLoader(false);
+          if (res && res.success) { showToast(res.message); loadAdminPanel(); }
+          else showToast((res && res.message) || 'Gagal mengubah status akun pengemudi.', 'error');
         });
       });
     }
