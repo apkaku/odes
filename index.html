@@ -1813,10 +1813,20 @@
         }
 
         const container = document.getElementById('driverOrdersList');
+        const saldoKurang = res.saldoCukup === false;
+        const warningBanner = saldoKurang ? `
+          <div class="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3.5 text-xs flex items-start gap-2.5">
+            <i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
+            <div>
+              <p class="font-bold">Saldo Dompet Saku Tidak Mencukupi</p>
+              <p class="mt-0.5">Saldo Anda <strong>${formatRp(res.saldoDriver || 0)}</strong> di bawah batas minimum <strong>${formatRp(res.minSaldoDriver || 0)}</strong>. Silakan Top Up ke Admin untuk dapat mengambil order baru.</p>
+            </div>
+          </div>` : '';
+
         if (!res.orders || !res.orders.length) {
-          container.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk saat ini.</div>';
+          container.innerHTML = warningBanner + '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">Belum ada pesanan masuk saat ini.</div>';
         } else {
-          container.innerHTML = res.orders.map(o => {
+          container.innerHTML = warningBanner + res.orders.map(o => {
             const jUrl = buildGpsMapUrl(o.Jemput_Lat, o.Jemput_Lng);
             const tUrl = buildGpsMapUrl(o.Tujuan_Lat, o.Tujuan_Lng);
             return `
@@ -1832,7 +1842,9 @@
                   ${o.Catatan ? `<p class="italic text-slate-500">Catatan: ${o.Catatan}</p>` : ''}
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
-                  ${o.Status === 'Menunggu' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl">Ambil Order</button>` : ''}
+                  ${o.Status === 'Menunggu' ? (saldoKurang
+                    ? `<button type="button" disabled class="flex-1 bg-slate-200 text-slate-500 cursor-not-allowed text-xs font-bold py-2 rounded-xl">Saldo Kurang</button>`
+                    : `<button onclick="changeOrderStatus('${o.ID_Order}','Dijemput')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl">Ambil Order</button>`) : ''}
                   ${o.Status === 'Dijemput' ? `<button onclick="changeOrderStatus('${o.ID_Order}','Selesai')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl">Selesaikan</button>` : ''}
                   <button type="button" onclick="confirmDriverCancelOrder('${o.ID_Order}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3.5 py-2 rounded-xl">Batal</button>
                   ${o.No_WA_Pelanggan ? `<a href="https://wa.me/${o.No_WA_Pelanggan}" target="_blank" class="bg-green-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl"><i class="fa-brands fa-whatsapp"></i></a>` : ''}
