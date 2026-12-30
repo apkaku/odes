@@ -1927,7 +1927,7 @@
       const msgText = `${order.ID_Order || ''} • ${order.Jemput || ''} → ${order.Tujuan || ''} (${formatRp(order.Ongkir || 0)})`;
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
-          new Notification('Order Baru Ojekampung!', { body: msgText });
+          new Notification('Order Baru ODes!', { body: msgText });
         } catch (e) {}
       }
       const banner = document.getElementById('newOrderPopupBanner');
