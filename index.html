@@ -529,6 +529,9 @@
             <p id="drvWalletMinInfo" class="text-[11px] text-sky-100 mt-0.5">Batas minimum saldo: Rp 0</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openDriverWithdrawModal()" class="bg-amber-400 hover:bg-amber-500 text-slate-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-money-bill-transfer"></i> Withdraw
+            </button>
             <a id="drvWalletTopupWa" href="#" target="_blank" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
               <i class="fa-brands fa-whatsapp"></i> WA Admin
             </a>
@@ -625,9 +628,14 @@
             <p class="text-[11px] font-semibold text-sky-600">TOTAL PENDAPATAN DRIVER</p>
             <p id="admRevTotalDriver" class="text-xl font-extrabold text-sky-800 mt-1">Rp 0</p>
           </div>
-          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
-            <p class="text-[11px] font-semibold text-amber-700">PENDAPATAN KOMISI (<span class="admKomisiPersen">0</span>%)</p>
-            <p id="admRevTotalKomisi" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+          <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-semibold text-amber-700">PENDAPATAN KOMISI (<span class="admKomisiPersen">0</span>%)</p>
+              <p id="admRevTotalKomisi" class="text-xl font-extrabold text-amber-800 mt-1">Rp 0</p>
+            </div>
+            <button type="button" onclick="openWithdrawKomisiModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0 shadow-sm">
+              <i class="fa-solid fa-money-bill-transfer mr-1"></i> Withdraw
+            </button>
           </div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
@@ -890,6 +898,34 @@
     </form>
   </div>
 
+  <!-- ==================== MODAL: WITHDRAW DRIVER ==================== -->
+  <div id="driverWithdrawModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
+    <form onsubmit="submitDriverWithdraw(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-sm text-slate-800">Withdraw Saldo Driver</h3>
+      <p class="text-[11px] text-slate-500">Saldo akan langsung dipotong otomatis dan notifikasi dikirim ke Admin untuk proses transfer.</p>
+      <input type="number" id="drvWdNominal" required min="1000" step="500" placeholder="Nominal Withdraw (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="text" id="drvWdBank" required placeholder="Rekening / E-Wallet (cth: DANA 08123... a.n. Budi)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeDriverWithdrawModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white">Tarik Saldo</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== MODAL: WITHDRAW KOMISI ADMIN ==================== -->
+  <div id="withdrawKomisiModal" class="fixed inset-0 bg-slate-900/50 z-[80] hidden items-center justify-center p-4">
+    <form onsubmit="submitWithdrawKomisi(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="font-bold text-sm text-slate-800">Withdraw Pendapatan Komisi</h3>
+      <p class="text-[11px] text-slate-500">Nominal akan mengurangi total akumulasi komisi aplikasi.</p>
+      <input type="number" id="admWdKomisiNominal" required min="1000" step="500" placeholder="Nominal Withdraw (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="text" id="admWdKomisiKet" placeholder="Catatan (Opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeWithdrawKomisiModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white">Proses Withdraw</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ==================== MODAL: KONFIRMASI KUSTOM ==================== -->
   <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 z-[95] hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl text-center">
@@ -1024,6 +1060,8 @@
           case 'checkWalletBalance': return runner.checkWalletBalance(payload.noWa);
           case 'getAdminWallets': return runner.getAdminWallets();
           case 'adjustWalletBalance': return runner.adjustWalletBalance(payload);
+          case 'driverWithdrawBalance': return runner.driverWithdrawBalance(payload.driverId, payload.nominal, payload.bankInfo);
+          case 'withdrawKomisi': return runner.withdrawKomisi(payload.nominal, payload.keterangan);
           case 'updateWallet': return runner.updateWallet(payload);
           case 'deleteWallet': return runner.deleteWallet(payload.ID_Wallet);
           case 'getPromos': return runner.getPromos();
@@ -2251,6 +2289,63 @@
         showLoader(false);
         if (res && res.success) { e.target.reset(); showToast(res.message); loadAdminWallets(); }
         else showToast((res && res.message) || 'Gagal memproses saldo.', 'error');
+      });
+    }
+
+    function openDriverWithdrawModal() {
+      document.getElementById('drvWdNominal').value = '';
+      document.getElementById('drvWdBank').value = '';
+      const m = document.getElementById('driverWithdrawModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeDriverWithdrawModal() {
+      const m = document.getElementById('driverWithdrawModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitDriverWithdraw(e) {
+      e.preventDefault();
+      if (!CURRENT_USER || !CURRENT_USER.driver) return;
+      const payload = {
+        driverId: CURRENT_USER.driver.ID_Driver,
+        nominal: Number(document.getElementById('drvWdNominal').value) || 0,
+        bankInfo: document.getElementById('drvWdBank').value.trim()
+      };
+      showLoader(true, 'Memproses withdraw...');
+      callGas('driverWithdrawBalance', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          closeDriverWithdrawModal();
+          showToast(res.message);
+          loadDriverWallet();
+          loadDriverPanel();
+        } else showToast((res && res.message) || 'Gagal memproses withdraw.', 'error');
+      });
+    }
+
+    function openWithdrawKomisiModal() {
+      document.getElementById('admWdKomisiNominal').value = '';
+      document.getElementById('admWdKomisiKet').value = '';
+      const m = document.getElementById('withdrawKomisiModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeWithdrawKomisiModal() {
+      const m = document.getElementById('withdrawKomisiModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function submitWithdrawKomisi(e) {
+      e.preventDefault();
+      const payload = {
+        nominal: Number(document.getElementById('admWdKomisiNominal').value) || 0,
+        keterangan: document.getElementById('admWdKomisiKet').value.trim()
+      };
+      showLoader(true, 'Memproses withdraw komisi...');
+      callGas('withdrawKomisi', payload, function(res) {
+        showLoader(false);
+        if (res && res.success) {
+          closeWithdrawKomisiModal();
+          showToast(res.message);
+          loadAdminPanel();
+        } else showToast((res && res.message) || 'Gagal withdraw komisi.', 'error');
       });
     }
 
