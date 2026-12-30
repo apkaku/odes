@@ -919,7 +919,7 @@
     <form onsubmit="submitWithdrawKomisi(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
       <h3 class="font-bold text-sm text-slate-800">Withdraw Pendapatan Komisi</h3>
       <p class="text-[11px] text-slate-500">Nominal akan mengurangi total akumulasi komisi aplikasi.</p>
-      <input type="number" id="admWdKomisiNominal" required min="1000" step="500" placeholder="Nominal Withdraw (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+      <input type="number" id="admWdKomisiNominal" required min="1000" step="1" placeholder="Nominal Withdraw (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
       <input type="text" id="admWdKomisiKet" placeholder="Catatan (Opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" onclick="closeWithdrawKomisiModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600">Batal</button>
