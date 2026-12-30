@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0284c7">
-  <title>Ojekampung - Ojek & Kurir Kampung</title>
+  <title>ODes - Ojek & Kurir Desa</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -103,7 +103,7 @@
           <i class="fa-solid fa-motorcycle"></i>
         </div>
         <div>
-          <h1 id="appBrandName" class="font-extrabold text-base sm:text-lg leading-tight tracking-tight">Ojekampung</h1>
+          <h1 id="appBrandName" class="font-extrabold text-base sm:text-lg leading-tight tracking-tight">ODes-Ojek Desa</h1>
           <p class="text-[10px] sm:text-xs text-sky-100">Ojek & Kurir Cepat Terpercaya</p>
         </div>
       </div>
@@ -131,7 +131,7 @@
           </span>
           <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">Antar Jemput & Kirim Paket Lebih Mudah</h2>
           <p class="text-xs sm:text-sm text-sky-100 leading-relaxed">
-            Pesan ojek kampung atau kurir instan langsung dari HP Anda. Driver terdekat siap menjemput anda.
+            Pesan ojek desa atau kurir instan langsung dari HP Anda. Driver terdekat siap menjemput anda.
           </p>
           <div class="flex flex-wrap gap-2.5 pt-2">
             <button onclick="switchView('pesan')" class="bg-white text-sky-700 hover:bg-sky-50 font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow transition flex items-center gap-2">
@@ -793,12 +793,12 @@
   <footer class="bg-white border-t border-slate-200 mt-8">
     <div class="w-full md:max-w-4xl mx-auto px-4 py-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-600">
       <div class="space-y-1.5">
-        <p id="footerBrandName" class="font-extrabold text-sm text-sky-700">Ojekampung</p>
+        <p id="footerBrandName" class="font-extrabold text-sm text-sky-700">ODes - Ojek Desa </p>
         <p class="text-[11px] text-slate-500">Layanan ojek, kurir paket, dan jastip lokal yang cepat, aman, serta transparan.</p>
       </div>
       <div class="space-y-1">
         <p class="font-bold text-slate-800">Area & Jam Operasional</p>
-        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-location-dot text-sky-600 mr-1"></i> Melayani area kampung & sekitarnya</p>
+        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-location-dot text-sky-600 mr-1"></i> Melayani area desa & sekitarnya</p>
         <p class="text-[11px] text-slate-500"><i class="fa-regular fa-clock text-sky-600 mr-1"></i> Setiap hari, 06.00 – 22.00 WIB</p>
       </div>
       <div class="space-y-1.5">
@@ -810,7 +810,7 @@
       </div>
     </div>
     <div class="border-t border-slate-100 py-3 text-center text-[10px] text-slate-400">
-      &copy; 2026 <span id="footerCopyBrand">Ojekampung</span>. Seluruh hak cipta dilindungi.
+      &copy; 2026 <span id="footerCopyBrand">ODes - Ojek Desa</span>. Seluruh hak cipta dilindungi.
     </div>
   </footer>
 
@@ -1772,7 +1772,7 @@
       document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
       document.getElementById('registerForm').classList.toggle('hidden', isLogin);
       document.getElementById('authHeading').textContent = isLogin ? 'Masuk Driver / Admin' : 'Daftar Akun Baru';
-      document.getElementById('authSubheading').textContent = isLogin ? 'Gunakan Nomor WhatsApp dan password terdaftar.' : 'Daftar sebagai Konsumen atau Driver Ojekampung.';
+      document.getElementById('authSubheading').textContent = isLogin ? 'Gunakan Nomor WhatsApp dan password terdaftar.' : 'Daftar sebagai Konsumen atau Driver ODes.';
       document.getElementById('authTabLogin').className = isLogin ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition' : 'py-2 rounded-lg text-slate-500 transition';
       document.getElementById('authTabRegister').className = !isLogin ? 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition' : 'py-2 rounded-lg text-slate-500 transition';
     }
