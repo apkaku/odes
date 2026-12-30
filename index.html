@@ -260,9 +260,9 @@
           <!-- Titik Jemput -->
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-slate-700">Titik Jemput *</label>
-            <div class="flex gap-1.5">
-              <input type="text" id="ordJemput" required placeholder="Alamat atau patokan penjemputan" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
-              <button type="button" onclick="getCustomerGPS('jemput')" class="px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 flex items-center gap-1.5">
+            <div class="flex flex-col sm:flex-row gap-1.5">
+              <input type="text" id="ordJemput" required placeholder="Alamat atau patokan penjemputan" class="w-full sm:flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <button type="button" onclick="getCustomerGPS('jemput')" class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-location-crosshairs"></i> Ambil GPS
               </button>
             </div>
@@ -276,14 +276,16 @@
           <!-- Titik Tujuan -->
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-slate-700">Titik Tujuan *</label>
-            <div class="flex gap-1.5">
-              <input type="text" id="ordTujuan" required placeholder="Cari nama tempat tujuan..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchTujuanLocation();}" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
-              <button type="button" onclick="searchTujuanLocation()" class="px-3 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 flex items-center gap-1">
-                <i class="fa-solid fa-magnifying-glass"></i> Cari
-              </button>
-              <button type="button" onclick="getCustomerGPS('tujuan')" class="px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 flex items-center gap-1">
-                <i class="fa-solid fa-location-dot"></i> Ambil GPS
-              </button>
+            <div class="flex flex-col sm:flex-row gap-1.5">
+              <input type="text" id="ordTujuan" required placeholder="Cari nama tempat tujuan..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchTujuanLocation();}" class="w-full sm:flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <div class="flex gap-1.5 sm:shrink-0">
+                <button type="button" onclick="searchTujuanLocation()" class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1">
+                  <i class="fa-solid fa-magnifying-glass"></i> Cari
+                </button>
+                <button type="button" onclick="getCustomerGPS('tujuan')" class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-1">
+                  <i class="fa-solid fa-location-dot"></i> Ambil GPS
+                </button>
+              </div>
             </div>
             <div id="tujuanSearchResults" class="hidden bg-white border border-slate-200 rounded-xl shadow-sm divide-y divide-slate-100 max-h-44 overflow-y-auto text-xs"></div>
             <input type="hidden" id="ordTujuanLat">
@@ -1204,20 +1206,32 @@
         selectEl.innerHTML = '<option value="">Belum ada layanan</option>';
         return;
       }
-      listEl.innerHTML = TARIF_LIST.map(t => `
+      listEl.innerHTML = TARIF_LIST.map(t => {
+        const safeLayanan = String(t.Nama_Layanan || '').replace(/'/g, "\\'");
+        return `
         <div class="bg-white p-4 rounded-2xl border border-slate-200 hover:border-sky-400 transition shadow-sm flex items-center justify-between">
           <div>
             <p class="font-bold text-slate-800 text-sm">${t.Nama_Layanan}</p>
             <p class="text-[11px] text-slate-500">Dasar ${formatRp(t.Tarif_Dasar)} + ${formatRp(t.Tarif_Per_KM)}/KM</p>
           </div>
-          <button onclick="switchView('pesan')" class="bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-bold px-3 py-1.5 rounded-xl">Pilih</button>
+          <button onclick="selectServiceFromBeranda('${safeLayanan}')" class="bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-bold px-3 py-1.5 rounded-xl">Pilih</button>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       selectEl.innerHTML = TARIF_LIST.map(t => `
         <option value="${t.Nama_Layanan}" data-dasar="${t.Tarif_Dasar}" data-km="${t.Tarif_Per_KM}">${t.Nama_Layanan} (Dasar ${formatRp(t.Tarif_Dasar)})</option>
       `).join('');
       hitungEstimasi();
+    }
+
+    function selectServiceFromBeranda(namaLayanan) {
+      switchView('pesan');
+      const selectEl = document.getElementById('ordLayanan');
+      if (selectEl) {
+        selectEl.value = namaLayanan;
+        hitungEstimasi();
+      }
     }
 
     function hitungEstimasi() {
