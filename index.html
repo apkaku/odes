@@ -1274,51 +1274,15 @@
       };
 
       if (!navigator.geolocation) return fallbackIp();
-
-      let bestPos = null;
-      let watchId = null;
-      let finished = false;
-
-      const stopWatch = () => {
-        if (watchId !== null) {
-          navigator.geolocation.clearWatch(watchId);
-          watchId = null;
-        }
-      };
-
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        stopWatch();
-        if (bestPos) {
-          const acc = Math.round(bestPos.coords.accuracy);
-          onCoords(bestPos.coords.latitude, bestPos.coords.longitude, `GPS ±${acc}m`);
-        } else {
-          fallbackIp();
-        }
-      };
-
-      // Tunggu maksimal 15 detik untuk mengunci sinyal satelit paling akurat
-      const timer = setTimeout(finish, 15000);
-
-      watchId = navigator.geolocation.watchPosition(
-        pos => {
-          if (!bestPos || pos.coords.accuracy < bestPos.coords.accuracy) {
-            bestPos = pos;
-          }
-          // Jika akurasi sudah <= 50 meter, langsung kunci & berhenti
-          if (pos.coords.accuracy <= 50) {
-            finish();
-          }
-        },
-        () => finish(),
+      navigator.geolocation.getCurrentPosition(
+        pos => onCoords(pos.coords.latitude, pos.coords.longitude, 'GPS'),
+        () => fallbackIp(),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
 
     function getCustomerGPS(target) {
-      showLoader(true, 'Mengunci sinyal GPS akurat...');
+      showLoader(true, 'Mengambil koordinat lokasi...');
       fetchCoordsWithFallback(
         (lat, lng, src) => {
           showLoader(false);
@@ -1327,8 +1291,7 @@
         },
         msg => { showLoader(false); showToast(msg, 'error'); }
       );
-    }
-    
+    }   
     // ==================== PETA INTERAKTIF LEAFLET ====================
     function initOrderMap() {
       const container = document.getElementById('orderInteractiveMap');
