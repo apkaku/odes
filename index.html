@@ -1277,7 +1277,7 @@
       navigator.geolocation.getCurrentPosition(
         pos => onCoords(pos.coords.latitude, pos.coords.longitude, 'GPS'),
         () => fallbackIp(),
-        { enableHighAccuracy: true, timeout: 6000 }
+        { enableHighAccuracy: true, timeout: 10000 }
       );
     }
 
@@ -1301,7 +1301,7 @@
         ORDER_MAP.invalidateSize();
         return;
       }
-      ORDER_MAP = L.map('orderInteractiveMap').setView([-6.681515, 107.556372], 13);
+      ORDER_MAP = L.map('orderInteractiveMap').setView([-6.681515, 107.556372], 16);
 
       const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
