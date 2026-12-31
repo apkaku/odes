@@ -1277,7 +1277,7 @@
       navigator.geolocation.getCurrentPosition(
         pos => onCoords(pos.coords.latitude, pos.coords.longitude, 'GPS'),
         () => fallbackIp(),
-        { enableHighAccuracy: true, timeout: 13500, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 10500, maximumAge: 0 }
       );
     }
 
