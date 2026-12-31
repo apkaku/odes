@@ -1317,6 +1317,18 @@
       );
     }
 
+    function getCustomerGPS(target) {
+      showLoader(true, 'Mengunci sinyal GPS akurat...');
+      fetchCoordsWithFallback(
+        (lat, lng, src) => {
+          showLoader(false);
+          setOrderPoint(target, lat, lng, src);
+          showToast(`Titik ${target} diperbarui (${src}).`);
+        },
+        msg => { showLoader(false); showToast(msg, 'error'); }
+      );
+    }
+    
     // ==================== PETA INTERAKTIF LEAFLET ====================
     function initOrderMap() {
       const container = document.getElementById('orderInteractiveMap');
