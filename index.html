@@ -1277,7 +1277,7 @@
       navigator.geolocation.getCurrentPosition(
         pos => onCoords(pos.coords.latitude, pos.coords.longitude, 'GPS'),
         () => fallbackIp(),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     }
 
@@ -1300,7 +1300,7 @@
         ORDER_MAP.invalidateSize();
         return;
       }
-      ORDER_MAP = L.map('orderInteractiveMap').setView([-6.556900, 107.443600], 12);
+      ORDER_MAP = L.map('orderInteractiveMap').setView([-6.556900, 107.443600], 15);
 
       const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -1355,7 +1355,7 @@
           });
         }
         if (ORDER_MAP) {
-          ORDER_MAP.setView([lat, lng], 12);
+          ORDER_MAP.setView([lat, lng], 15);
           PICKUP_MARKER.openPopup();
         }
       } else {
@@ -1371,7 +1371,7 @@
           });
         }
         if (ORDER_MAP) {
-          ORDER_MAP.setView([lat, lng], 12);
+          ORDER_MAP.setView([lat, lng], 15);
           DEST_MARKER.openPopup();
         }
       }
